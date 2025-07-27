@@ -1,0 +1,162 @@
+from core.trainer import Trainer
+from battle import Battle
+
+from moves.base import DamagingMove
+from moves.damaging import (MultiTurnMove, LevelBasedDamageMove,
+                            ChargingMove, DrainingMove)
+from moves.multistrike import RandomMultistrikeMove
+from moves.utility import HazardSettingMove, ScreenMove, WeatherHealingMove
+from moves.dynamic_power import GyroBall, ElectroBall, UserHPBasedMove
+from moves.unique_damaging import FakeOut
+
+from mechanics.hazard import StealthRock
+from mechanics.screens import Reflect
+
+from test_temp import mew, celebi, silvally
+
+trainer1 = Trainer(
+    name="Joey",
+    team=[mew]
+)
+
+trainer2 = Trainer(
+    name="Lance",
+    team=[celebi, silvally]
+)
+
+tackle = DamagingMove(
+    name="Tackle",
+    move_type="Normal",
+    category="Physical",
+    pp=35,
+    base_power=40,
+    makes_contact=True
+)
+
+tail_slap = RandomMultistrikeMove(
+    name="Tail Slap",
+    move_type="Normal",
+    category="Physical",
+    pp=20,
+    base_power=25,
+    accuracy=85,
+    makes_contact=True
+)
+
+foul_play = DamagingMove(
+    name="Foul Play",
+    move_type="Dark",
+    category="Physical",
+    pp=15,
+    base_power=95,
+    makes_contact=True,
+    effect_overrides=["use_defender_attack"]
+)
+
+thunderbolt = DamagingMove(
+    name="Thunderbolt",
+    move_type="Electric",
+    category="Special",
+    pp=10,
+    base_power=90
+)
+
+outrage = MultiTurnMove(
+    name="Outrage",
+    move_type="Dragon",
+    category="Physical",
+    pp=10,
+    base_power=120,
+    accuracy=100,
+    makes_contact=True
+)
+
+gyro_ball = GyroBall(
+    name="Gyro Ball",
+    move_type="Steel",
+    category="Physical",
+    pp=5
+)
+
+electro_ball = ElectroBall(
+    name="Electro Ball",
+    move_type="Electric",
+    category="Special",
+    pp=10
+)
+
+eruption = UserHPBasedMove(
+    name="Eruption",
+    move_type="Fire",
+    category="Special",
+    pp=5
+)
+
+solar_beam = ChargingMove(
+    name="Solar Beam",
+    move_type="Grass",
+    category="Special",
+    pp=10,
+    base_power=120,
+    accuracy=100
+)
+
+seismic_toss = LevelBasedDamageMove(
+    name="Seismic Toss",
+    move_type="Fighting",
+    category="Physical",
+    pp=10
+)
+
+giga_drain = DrainingMove(
+    name="Giga Drain",
+    move_type="Grass",
+    category="Special",
+    pp=10,
+    base_power=75,
+    accuracy=100,
+)
+
+stealth_rock = HazardSettingMove(
+    name="Stealth Rock",
+    move_type="Rock",
+    category="Status",
+    pp=20,
+    hazard=StealthRock()
+)
+
+reflect = ScreenMove(
+    name="Reflect",
+    move_type="Psychic",
+    category="Status",
+    pp=20,
+    screen=Reflect
+)
+
+morning_sun = WeatherHealingMove(
+    name="Morning Sun",
+    move_type="Normal",
+    category="Status",
+    pp=10,
+)
+
+fake_out = FakeOut(
+    name="Fake Out",
+    move_type="Normal",
+    category="Physical",
+    pp=10,
+    base_power=40,
+    accuracy=100,
+    makes_contact=True
+)
+
+battle = Battle(trainer1, trainer2)
+
+mew.battle = battle
+celebi.battle = battle
+silvally.battle = battle
+
+reflect.execute(mew, celebi, battle)
+print(battle.screen_manager.screens)
+
+# battle.simulate_three_turns()

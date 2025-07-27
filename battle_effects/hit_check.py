@@ -1,0 +1,36 @@
+from __future__ import annotations
+from typing import TYPE_CHECKING
+from battle_effects.battle_effect import BattleEffect
+from utils.rules import SEMI_INVULNERABLE_STATES
+
+if TYPE_CHECKING:
+    from core.pokemon import Pokemon
+    from moves.base import Move
+
+class HitCheck(BattleEffect):
+    def semi_invulnerable_hit_check(self, attacker: Pokemon, defender: Pokemon, move: Move):
+        state = getattr(defender, "is_semi_invulnerable", None)
+        overrides = getattr(move, "effect_overrides", [])
+
+        if not state or state not in SEMI_INVULNERABLE_STATES:
+            return True
+
+        required_effect = SEMI_INVULNERABLE_STATES[state]["required_effect"]
+
+        if state == "Phantom Force":
+            if attacker.ability == "No Guard" or defender.ability == "No Guard":
+                return True
+            if getattr(defender, "locked_on", False):
+                return True
+            return False 
+
+        if required_effect and required_effect in overrides:
+            return True
+
+        return False
+    
+    def check_always_hits(self, attacker: Pokemon, defender: Pokemon, move: Move):
+        if attacker.ability == "No Guard" or defender.ability == "No Guard":
+            return True
+
+        return move.target == "self" or "always_hits" in getattr(move, "effect_overrides", [])
