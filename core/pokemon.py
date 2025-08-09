@@ -2,15 +2,17 @@ import random
 from core.pokemon_components.statblock_component import StatBlock
 from core.pokemon_components.status_component import StatusComponent
 from core.pokemon_components.battle_flags import BattleFlags
+from moves.damaging import RecoilMove
 
 class Pokemon:
     def __init__(
-            self, name, types, ability, moves, base_stats, level=50, ivs=None,
+            self, name, types, gender, ability, moves, base_stats, friendship=255, level=50, ivs=None,
             evs=None, nature="Hardy", battle=None, held_item=None, available_forms=None):
         
         # TODO: Get the necessary data from the PokeAPI, eventually the class will only take the pokemon's name at instantiation (ex. Pokemon("Pikachu"))
         self.name = name
         self.types = types
+        self.gender = gender
         self.ability = ability
         self.held_item = held_item
         self.current_form = None
@@ -23,12 +25,15 @@ class Pokemon:
             evs,
             ivs,
             nature,
+            friendship,
             self
         )
         
         self.moves = moves
         self.status: StatusComponent = StatusComponent(self)
         self.battle_flags: BattleFlags = BattleFlags(self)
+
+        self.original_state = None
 
     def __str__(self):
         return f"{self.name} ({"/".join(self.types)})"
@@ -37,13 +42,50 @@ class Pokemon:
         return self.stats.current_hp <= 0
     
     def is_grounded(self):
-        return "Flying" not in self.types or self.ability == "Levitate"
+        if self.battle_flags.grounded:
+            return True
+        
+        if self.battle.field_flags.gravity:
+            return True
+
+        if "Flying" in self.types or self.ability == "Levitate":
+            return False
+        
+        return True
     
     # TODO: Currently computer choice, should be user input eventually
     def choose_move(self):
-        chosen_move = random.choice(self.moves)
+        struggle = RecoilMove(
+                name="Struggle",
+                move_type="Normal",
+                category="Physical",
+                pp=1,
+                base_power=50,
+                accuracy=1000,
+                makes_contact=True,
+                recoil_fraction=0.25
+            )
+
+        if self.battle_flags.locked_move:
+            locked_move = self.battle_flags.locked_move if self.battle_flags.can_use_move(self.battle_flags.locked_move) else None
+            if locked_move:
+                print(f"{self.name} is locked into {locked_move.name}")
+                return locked_move
+            else:
+                print(f"{self.name} is forced to {struggle.name}")
+                return struggle
+        
+        move_pool = [move for move in self.moves if self.battle_flags.can_use_move(move)]
+        print([move.name for move in move_pool])
+
+        if not move_pool:
+            chosen_move = struggle
+        else:
+            chosen_move = random.choice(move_pool)
+
         if "protection" not in chosen_move.effect_overrides:
             self.protect_counter = 0
+
         return chosen_move
     
     def take_damage(self, amount):

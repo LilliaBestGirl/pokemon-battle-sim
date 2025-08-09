@@ -193,6 +193,9 @@ SEMI_INVULNERABLE_STATES = {
     },
     "Phantom Force": {
         "required_effect": None
+    },
+    "Shadow Force": {
+        "required_effect": None
     }
 }
 
@@ -289,79 +292,8 @@ EFFECT_OVERRIDES = {
     "cannot_be_mirrored": [],
 }
 
-TYPE_Z_MOVES = {
-    "Normal": {
-        "name": "Breakneck Blitz",
-        "required_crystal": "Normalium Z",
-        },
-    "Fighting": {
-        "name": "All-Out Pummeling",
-        "required_crystal": "Fightinium Z",
-    },
-    "Flying": {
-        "name": "Supersonic Skystrike",
-        "required_crystal": "Flyinium Z",
-    },
-    "Poison": {
-        "name": "Acid Downpour",
-        "required_crystal": "Poisonium Z",
-    },
-    "Ground": {
-        "name": "Eruption",
-        "required_crystal": "Groundium Z",
-    },
-    "Rock": {
-        "name": "Continental Crush",
-        "required_crystal": "Rockium Z",
-    },
-    "Bug": {
-        "name": "Savage Spin-Out",
-        "required_crystal": "Buginium Z",
-    },
-    "Ghost": {
-        "name": "Never-Ending Nightmare",
-        "required_crystal": "Ghostium Z",
-    },
-    "Steel": {
-        "name": "Corkscrew Crash",
-        "required_crystal": "Steelium Z",
-        },
-    "Fire": {
-        "name": "Inferno Overdrive",
-        "required_crystal": "Firium Z",
-    },
-    "Water": {
-        "name": "Hydro Vortex",
-        "required_crystal": "Waterium Z",
-    },
-    "Grass": {
-        "name": "Bloom Doom",
-        "required_crystal": "Grassium Z",
-    },
-    "Electric": {
-        "name": "Lightning of Ruin",
-        "required_crystal": "Electrium Z",
-    },
-    "Psychic": {
-        "name": "Shattered Psyche",
-        "required_crystal": "Psychium Z",
-    },
-    "Ice": {
-        "name": "Freeze-Dry",
-        "required_crystal": "Icium Z",
-    },
-    "Dragon": {
-        "name": "Outrage",
-        "required_crystal": "Dragonium Z",
-    },
-    "Dark": {
-        "name": "Black Hole Eclipse",
-        "required_crystal": "Darkinium Z",
-    },
-    "Fairy": {
-        "name": "Twinkle Tackle",
-        "required_crystal": "Fairium Z",
-    },
-}
-
-SPECIAL_Z_MOVES = {}
+GRAVITY_DISABLED = [
+    "Fly", "Bounce", "Flying Press",
+    "High Jump Kick", "Jump Kick", "Sky Drop",
+    "Magnet Rise", "Telekinesis", "Splash"
+]

@@ -8,11 +8,11 @@ class RandomMultistrikeMove(DamagingMove):
             self, name, move_type, category, pp=0,
             priority=0, target="opponent", accuracy=100,
             base_power=0, effect_overrides=None,
-            makes_contact=False):
+            makes_contact=False, bases=None):
         super().__init__(
             name, move_type, category, pp,
             priority, target, accuracy, base_power,
-            effect_overrides, makes_contact)
+            effect_overrides, makes_contact, bases)
 
     def execute(self, attacker, defender, battle, **kwargs):
         if attacker.battle_flags.destiny_bond:
@@ -52,7 +52,7 @@ class FixedMultistrikeMove(DamagingMove):
             self, name, move_type, category, pp=0,
             priority=0, target="opponent", accuracy=100,
             base_power=0, effect_overrides=None,
-            makes_contact=False, no_of_hits=2):
+            bases=None, makes_contact=False, no_of_hits=2):
         super().__init__(
             name, move_type, category, pp,
             priority, target, accuracy, base_power,
@@ -87,12 +87,12 @@ class SequentialMultistrikeMove(DamagingMove):
             self, name, move_type, category, pp=0,
             priority=0, target="opponent", accuracy=100,
             base_power=0, effect_overrides=None,
-            makes_contact=False, additional_base_power=0,
-            no_of_hits=3):
+            makes_contact=False, bases=None,
+            additional_base_power=0, no_of_hits=3):
         super().__init__(
             name, move_type, category, pp,
             priority, target, accuracy,base_power,
-            effect_overrides, makes_contact)
+            effect_overrides, makes_contact, bases)
         
         self.additional_base_power = additional_base_power
         self.no_of_hits = no_of_hits
@@ -118,11 +118,11 @@ class PopulationBomb(DamagingMove):
             self, name, move_type, category, pp=0,
             priority=0, target="opponent", accuracy=100,
             base_power=0, effect_overrides=None,
-            makes_contact=True, max_hits=5):
+            bases=None, makes_contact=True, max_hits=5):
         super().__init__(
             name, move_type, category, pp,
             priority, target, accuracy, base_power,
-            effect_overrides, makes_contact)
+            effect_overrides, makes_contact, bases)
         
         self.max_hits = max_hits
 
@@ -148,11 +148,11 @@ class BeatUp(DamagingMove):
             self, name, move_type, category, pp=0,
             priority=0, target="opponent", accuracy=100,
             base_power=0, effect_overrides=None,
-            makes_contact=False):
+            makes_contact=False, bases=None):
         super().__init__(
             name, move_type, category, pp,
             priority, target, accuracy, base_power,
-            effect_overrides, makes_contact)
+            effect_overrides, makes_contact, bases)
 
     def execute(self, attacker, defender, battle, **kwargs):
         if attacker.battle_flags.destiny_bond:

@@ -16,12 +16,17 @@ def apply_status(user, target: Pokemon, status: StatusCondition):
         print(f"{target.name} is now {status}!")
 
 def confuse_target(user, target: Pokemon, **kwargs):
-    if not target.is_confused:
+    if not target.battle_flags.confused:
         target.status.apply_confusion()
+
+def plant_seed(user, target: Pokemon, **kwargs):
+    if not target.battle_flags.seeded:
+        target.battle_flags.seeded = True
 
 def boost_or_drop_stat(target: Pokemon, stats: List[str], amount: int):
     for stat in stats:
         target.stats.modify_stat(stat, amount)
 
 def cause_flinch(user, target: Pokemon, **kwargs):
-    target.battle_flags.flinched = True
+    if not target.battle_flags.substitute:
+        target.battle_flags.flinched = True

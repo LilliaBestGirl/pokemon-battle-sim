@@ -14,7 +14,8 @@ if TYPE_CHECKING:
 hit_check = HitCheck()
 weather_check = WeatherCheck()
 
-def get_type_multiplier(move: Move, defender_types):
+def get_type_multiplier(move: Move, defender: Pokemon):
+    defender_types = defender.types
     if "freeze_dry_override" in getattr(move, "effect_overrides", []):
         multiplier = 1.0
         for dtype in defender_types:
@@ -24,9 +25,31 @@ def get_type_multiplier(move: Move, defender_types):
                 multiplier *= TYPE_EFFECTIVENESS.get(move.move_type, {}).get(dtype, 1.0)
         return multiplier
     
+    if move.move_type == "Ground":
+        if "ignore_flying" in getattr(move, "effect_overrides", []):
+            if "Flying" in defender.types and not defender.is_grounded():
+                return 1.0
+            else:
+                multiplier = 1.0
+                for dtype in defender_types:
+                    if dtype == "Flying":
+                        multiplier *= 1.0
+                    else:
+                        multiplier *= TYPE_EFFECTIVENESS.get("Ground", {}).get(dtype, 1.0)
+                return multiplier
+
+        elif defender.is_grounded():
+            multiplier = 1.0
+            for dtype in defender_types:
+                if dtype == "Flying":
+                    multiplier *= 1.0
+                else:
+                    multiplier *= TYPE_EFFECTIVENESS.get("Ground", {}).get(dtype, 1.0)
+            return multiplier
+    
     if "flying_type_secondary" in getattr(move, "effect_overrides", []):
         combined_multiplier = 1.0
-        secondary_type = move.secondary_type
+        secondary_type = "Flying"
 
         if not secondary_type:
             return 1.0
@@ -130,7 +153,8 @@ def stage_to_multiplier(stage):
         return 3 / (3 - stage)
 
 def does_move_hit(attacker: Pokemon, defender: Pokemon, move: Move, battle: Battle):
-    weather = getattr(battle.weather_manager.weather, "name", "Clear") 
+    weather = getattr(battle.weather_manager.weather, "name", "Clear")
+    gravity_active = battle.field_flags.gravity
 
     if not hit_check.semi_invulnerable_hit_check(attacker, defender, move):
         return False
@@ -138,7 +162,11 @@ def does_move_hit(attacker: Pokemon, defender: Pokemon, move: Move, battle: Batt
     if hit_check.check_always_hits(attacker, defender, move):
         return True
     
+    if defender.battle_flags.timed_flags["telekinesis"]["active"]:
+        return True
+    
     base_accuracy = weather_check.modify_accuracy(attacker, defender, move, weather)
+    effective_accuracy = int((base_accuracy * (5 / 3))) if gravity_active else base_accuracy
     acc_stage = attacker.stats.stat_changes.get("accuracy", 0)
     eva_stage = defender.stats.stat_changes.get("evasion", 0)
 
@@ -150,7 +178,7 @@ def does_move_hit(attacker: Pokemon, defender: Pokemon, move: Move, battle: Batt
     acc_mod = stage_to_multiplier(acc_stage)
     eva_mod = stage_to_multiplier(eva_stage)
 
-    final_accuracy = min(max(base_accuracy * (acc_mod / eva_mod), 1), 100)
+    final_accuracy = min(max(effective_accuracy * (acc_mod / eva_mod), 1), 100)
     return uniform(0, 100) <= final_accuracy
 
 def calculate_damage(attacker: Pokemon, defender: Pokemon, move: Move, battle: Battle, **kwargs):
@@ -171,7 +199,7 @@ def calculate_damage(attacker: Pokemon, defender: Pokemon, move: Move, battle: B
 
     power = kwargs.get("base_power_override", move.base_power) # TODO: Eventually, check if attacker has Sheer Force
 
-    modifier = get_type_multiplier(move, defender.types)
+    modifier = get_type_multiplier(move, defender)
     stab_multiplier = 1.5 if move.move_type in attacker.types else 1.0
     weather_multiplier = weather_check.get_weather_multiplier(move.move_type, weather)
     crit_multiplier = 1.5 if is_crit else 1.0

@@ -6,8 +6,11 @@ class RapidSpin(DamagingMove):
             self, name, move_type, category, pp=0,
             priority=0, target="opponent", accuracy=100,
             base_power=0, effect_overrides=None, makes_contact=True,
-            secondary_effects=None):
-        super().__init__(name, move_type, category, pp, priority, target, accuracy, base_power, effect_overrides, makes_contact)
+            bases=None, secondary_effects=None):
+        super().__init__(
+            name, move_type, category, pp,
+            priority, target, accuracy, base_power,
+            effect_overrides, makes_contact, bases)
         
         self.secondary_effects = secondary_effects
         
@@ -22,11 +25,11 @@ class Defog(NonDamagingMove):
     def __init__(
             self, name, move_type, category, pp,
             priority=0, target="opponent", accuracy=100,
-            effect_overrides=None):
+            effect_overrides=None, bases=None):
         super().__init__(
             name, move_type, category, pp,
             priority, target, accuracy,
-            effect_overrides)
+            effect_overrides, bases)
         
     def execute(self, attacker, defender, battle, **kwargs):
         super().execute(attacker, defender, battle, **kwargs)

@@ -74,4 +74,4 @@ class TurnManager:
             print("But it failed!")
 
     def execute_delayed_attack(self, attacker: Pokemon, defender: Pokemon, move: Move):
-        move.execute(attacker, defender, battle=self.battle)
+        move.execute(attacker, defender, self.battle)

@@ -13,8 +13,11 @@ class Thief(DamagingMove):
             self, name, move_type, category, pp=0,
             priority=0, target="opponent", accuracy=100,
             base_power=60, effect_overrides=None,
-            makes_contact=True):
-        super().__init__(name, move_type, category, pp, priority, target, accuracy, base_power, effect_overrides, makes_contact)
+            makes_contact=True, bases=None):
+        super().__init__(
+            name, move_type, category, pp,
+            priority, target, accuracy, base_power,
+            effect_overrides, makes_contact, bases)
 
     def execute(self, attacker: Pokemon, defender: Pokemon, battle, **kwargs):
         super().execute(attacker, defender, battle, **kwargs)
@@ -30,10 +33,12 @@ class Thief(DamagingMove):
 class ItemSwapMove(NonDamagingMove):
     def __init__(
             self, name, move_type, category, pp,
-            priority=0, target="opponent", accuracy=100):
+            priority=0, target="opponent", accuracy=100,
+            effect_overrides=None, bases=None):
         super().__init__(
             name, move_type, category, pp,
-            priority, target, accuracy)
+            priority, target, accuracy,
+            effect_overrides, bases)
         
     def execute(self, attacker: Pokemon, defender: Pokemon, battle, **kwargs):
         super().execute(attacker, defender, battle, **kwargs)
@@ -48,10 +53,12 @@ class ItemSwapMove(NonDamagingMove):
 class Snatch(NonDamagingMove):
     def __init__(
             self, name, move_type, category, pp,
-            priority=3, target="opponent", accuracy=100):
+            priority=0, target="opponent", accuracy=100,
+            effect_overrides=None, bases=None):
         super().__init__(
             name, move_type, category, pp,
-            priority, target, accuracy)
+            priority, target, accuracy,
+            effect_overrides, bases)
         
     def execute(self, attacker: Pokemon, defender: Pokemon, battle, **kwargs):
         super().execute(attacker, defender, battle, **kwargs)
@@ -61,10 +68,12 @@ class Snatch(NonDamagingMove):
 class MeFirst(NonDamagingMove):
     def __init__(
             self, name, move_type, category, pp,
-            priority=0, target="opponent", accuracy=100):
+            priority=0, target="opponent", accuracy=100,
+            effect_overrides=None, bases=None):
         super().__init__(
             name, move_type, category, pp,
-            priority, target, accuracy)
+            priority, target, accuracy,
+            effect_overrides, bases)
         
     def execute(self, attacker: Pokemon, defender: Pokemon, battle: Battle, **kwargs):
         super().execute(attacker, defender, battle, **kwargs)

@@ -1,16 +1,18 @@
+from time import sleep
 from core.trainer import Trainer
 from battle import Battle
 
 from moves.base import DamagingMove
 from moves.damaging import (MultiTurnMove, LevelBasedDamageMove,
-                            ChargingMove, DrainingMove)
+                            ChargingMove, DrainingMove, PivotMove)
 from moves.multistrike import RandomMultistrikeMove
-from moves.utility import HazardSettingMove, ScreenMove, WeatherHealingMove
-from moves.dynamic_power import GyroBall, ElectroBall, UserHPBasedMove
+from moves.utility import HazardSettingMove
+from moves.dynamic_power import (GyroBall, ElectroBall, UserHPBasedMove,
+                                 UserLowHPMove, GravApple, FriendshipMove)
 from moves.unique_damaging import FakeOut
+from moves.unique_non_damaging import Disable
 
 from mechanics.hazard import StealthRock
-from mechanics.screens import Reflect
 
 from test_temp import mew, celebi, silvally
 
@@ -51,6 +53,16 @@ foul_play = DamagingMove(
     base_power=95,
     makes_contact=True,
     effect_overrides=["use_defender_attack"]
+)
+
+flying_press = DamagingMove(
+    name="Flying Press",
+    move_type="Fighting",
+    category="Physical",
+    pp=10,
+    base_power=100,
+    makes_contact=True,
+    effect_overrides=["flying_type_secondary"]
 )
 
 thunderbolt = DamagingMove(
@@ -125,19 +137,11 @@ stealth_rock = HazardSettingMove(
     hazard=StealthRock()
 )
 
-reflect = ScreenMove(
-    name="Reflect",
-    move_type="Psychic",
-    category="Status",
-    pp=20,
-    screen=Reflect
-)
-
-morning_sun = WeatherHealingMove(
-    name="Morning Sun",
-    move_type="Normal",
-    category="Status",
-    pp=10,
+grav_apple = GravApple(
+    name="Grav Apple",
+    move_type="Grass",
+    category="Physical",
+    pp=10
 )
 
 fake_out = FakeOut(
@@ -150,13 +154,46 @@ fake_out = FakeOut(
     makes_contact=True
 )
 
+flail = UserLowHPMove(
+    name="Flail",
+    move_type="Normal",
+    category="Physical",
+    pp=20
+)
+
+u_turn = PivotMove(
+    name="U-turn",
+    move_type="Bug",
+    category="Physical",
+    pp=20,
+    makes_contact=True
+)
+
+disable = Disable(
+    name="Disable",
+    move_type="Normal",
+    category="Status",
+    pp=20
+)
+
+return_move = FriendshipMove(
+    name="Return",
+    move_type="Normal",
+    category="Physical",
+    pp=20,
+    makes_contact=True,
+    friendship_base="positive"
+)
+
 battle = Battle(trainer1, trainer2)
 
 mew.battle = battle
 celebi.battle = battle
 silvally.battle = battle
 
-reflect.execute(mew, celebi, battle)
-print(battle.screen_manager.screens)
+mew.moves = [thunderbolt, grav_apple]
+mew.stats.current_hp = 10
+
+return_move.execute(mew, silvally, battle)
 
 # battle.simulate_three_turns()

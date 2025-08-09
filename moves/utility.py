@@ -14,26 +14,29 @@ class ProtectionMove(NonDamagingMove):
     def __init__(
             self, name, move_type, category, pp,
             priority=0, target="opponent",
-            accuracy=100, effect_overrides=None):
+            accuracy=100, effect_overrides=None,
+            bases=None):
         super().__init__(
             name, move_type, category, pp,
             priority, target, accuracy,
-            effect_overrides)
+            effect_overrides, bases)
 
 # * Toxic, Thunder Wave, Will-O-Wisp, etc.
 class StatusApplyingMove(NonDamagingMove):
     def __init__(
             self, name, move_type, category, pp,
             priority=0, target="opponent", accuracy=100,
-            effect_overrides=None, status_condition=None):
+            effect_overrides=None, bases=None,
+            status_condition=None):
         super().__init__(
             name, move_type, category, pp,
             priority, target, accuracy,
-            effect_overrides)
+            effect_overrides, bases)
 
         self.status_condition = status_condition
 
     def execute(self, attacker, defender, battle, **kwargs):
+        super().execute(attacker, defender, battle, **kwargs)
         if does_move_hit(attacker, defender, self):
             if defender.status is not None:
                 apply_status(attacker, defender, self.status_condition)
@@ -45,11 +48,11 @@ class StatChangingMove(NonDamagingMove):
     def __init__(
             self, name, move_type, category, pp,
             priority=0, target="opponent", accuracy=100,
-            effect_overrides=None, stats=None):
+            effect_overrides=None, bases=None, stats=None):
         super().__init__(
             name, move_type, category, pp,
             priority, target, accuracy,
-            effect_overrides)
+            effect_overrides, bases)
 
         self.stats = stats or {}
 
@@ -67,27 +70,27 @@ class TrappingMove(NonDamagingMove):
     def __init__(
             self, name, move_type, category, pp,
             priority=0, target="opponent", accuracy=100,
-            effect_overrides=None):
+            effect_overrides=None, bases=None):
         super().__init__(
             name, move_type, category, pp,
             priority, target, accuracy,
-            effect_overrides)
+            effect_overrides, bases)
         
     def execute(self, attacker, defender, battle, **kwargs):
         super().execute(attacker, defender, battle, **kwargs)
         defender.battle_flags.cannot_switch = True
-        print(f"{defender.name} was can no longer escape!")
+        print(f"{defender.name} can no longer escape!")
 
 # * Sunny Day, Rain Dance, Sandstorm, Hail
 class WeatherSettingMove(NonDamagingMove):
     def __init__(
             self, name, move_type, category, pp,
             priority=0, target="opponent", accuracy=100,
-            effect_overrides=None, weather=None):
+            effect_overrides=None, bases=None, weather=None):
         super().__init__(
             name, move_type, category, pp,
             priority, target, accuracy,
-            effect_overrides)
+            effect_overrides, bases)
         
         self.weather = weather
 
@@ -98,10 +101,13 @@ class WeatherSettingMove(NonDamagingMove):
 # * Electric, Psychic, Misty, and Grassy Terrain
 class TerrainSettingMove(NonDamagingMove):
     def __init__(
-            self, name, type, category, pp=0,
-            priority=0, target="opponent",
-            terrain=None):
-        super().__init__(name, type, category, pp, priority, target)
+            self, name, move_type, category, pp,
+            priority=0, target="opponent", accuracy=100,
+            effect_overrides=None, bases=None, terrain=None):
+        super().__init__(
+            name, move_type, category, pp,
+            priority, target, accuracy, 
+            effect_overrides, bases)
         
         self.terrain = terrain
 
@@ -117,10 +123,13 @@ class TerrainSettingMove(NonDamagingMove):
 # * Trick Room, Magic Room, and Wonder Room
 class RoomSettingMove(NonDamagingMove):
     def __init__(
-            self, name, type, category, pp=0,
-            priority=0, target="opponent",
-            room=None):
-        super().__init__(name, type, category, pp, priority, target)
+            self, name, move_type, category, pp,
+            priority=0, target="opponent", accuracy=100,
+            effect_overrides=None, bases=None, room=None):
+        super().__init__(
+            name, move_type, category, pp,
+            priority, target, accuracy,
+            effect_overrides, bases)
 
         self.room = room
 
@@ -131,11 +140,14 @@ class RoomSettingMove(NonDamagingMove):
 # * Stealth Rock, Spikes, Toxic Spikes, Sticky Web, Sharp Steel (G-Max Steelsurge)
 class HazardSettingMove(NonDamagingMove):
     def __init__(
-            self, name, move_type, category, pp=0,
-            priority=0, target="opponent",
-            hazard=None):
-        super().__init__(name, move_type, category, pp, priority, target)
-        
+            self, name, move_type, category, pp,
+            priority=0, target="opponent", accuracy=100,
+            effect_overrides=None, bases=None, hazard=None):
+        super().__init__(
+            name, move_type, category, pp,
+            priority, target, accuracy,
+            effect_overrides, bases)
+
         self.hazard = hazard
 
     def execute(self, attacker, defender, battle, **kwargs):
@@ -148,8 +160,11 @@ class ScreenMove(NonDamagingMove):
     def __init__(
             self, name, move_type, category, pp,
             priority=0, target="opponent", accuracy=100,
-            effect_overrides=None, screen=None):
-        super().__init__(name, move_type, category, pp, priority, target, accuracy, effect_overrides)
+            effect_overrides=None, bases=None, screen=None):
+        super().__init__(
+            name, move_type, category, pp,
+            priority, target, accuracy,
+            effect_overrides, bases)
 
         self.screen = screen
 
@@ -162,11 +177,11 @@ class HealingMove(NonDamagingMove):
     def __init__(
             self, name, move_type, category, pp,
             priority=0, target="self", accuracy=100,
-            effect_overrides=None):
+            effect_overrides=None, bases=None):
         super().__init__(
             name, move_type, category, pp,
             priority, target, accuracy,
-            effect_overrides)
+            effect_overrides, bases)
 
     def execute(self, attacker, defender, battle, **kwargs):
         super().execute(attacker, defender, battle, **kwargs)
@@ -189,11 +204,11 @@ class WeatherHealingMove(NonDamagingMove):
     def __init__(
             self, name, move_type, category, pp,
             priority=0, target="opponent", accuracy=100,
-            effect_overrides=None):
+            effect_overrides=None, bases=None):
         super().__init__(
             name, move_type, category, pp,
             priority, target, accuracy,
-            effect_overrides)
+            effect_overrides, bases)
 
     def get_healing_fraction(self, weather):
         if not weather:
@@ -229,8 +244,12 @@ class TimedFlagMove(NonDamagingMove):
     def __init__(
             self, name, move_type, category, pp,
             priority=0, target="opponent", accuracy=100,
-            effect_overrides=None, flag=None, counter=None):
-        super().__init__(name, move_type, category, pp, priority, target, accuracy, effect_overrides)
+            effect_overrides=None, bases=None,
+            flag=None, counter=None):
+        super().__init__(
+            name, move_type, category, pp,
+            priority, target, accuracy,
+            effect_overrides, bases)
 
         self.flag: str = flag
         self.counter: int = counter
@@ -254,11 +273,11 @@ class ForceSwitchStatusMove(NonDamagingMove):
     def __init__(
             self, name, move_type, category, pp,
             priority=0, target="opponent", accuracy=100,
-            effect_overrides=None):
+            bases=None, effect_overrides=None):
         super().__init__(
             name, move_type, category, pp,
             priority, target, accuracy,
-            effect_overrides)
+            effect_overrides, bases)
 
     def execute(self, attacker, defender, battle, **kwargs):
         super().execute(attacker, defender, battle, **kwargs)
@@ -266,3 +285,37 @@ class ForceSwitchStatusMove(NonDamagingMove):
 
         if not defender.battle_flags.rooted:
             trainer.switch_pokemon()
+
+class TypeChangingMove(NonDamagingMove):
+    def __init__(
+            self, name, move_type, category, pp,
+            priority=0, target="opponent", accuracy=100,
+            effect_overrides=None, bases=None,
+            new_type=None):
+        super().__init__(
+            name, move_type, category, pp,
+            priority, target, accuracy,
+            effect_overrides, bases)
+
+        self.new_type = new_type
+
+    def execute(self, attacker, defender, battle, **kwargs):
+        super().execute(attacker, defender, battle, **kwargs)
+        defender.types = [self.new_type]
+
+class TypeAddingMove(NonDamagingMove):
+    def __init__(
+            self, name, move_type, category, pp,
+            priority=0, target="opponent", accuracy=100,
+            effect_overrides=None, bases=None,
+            new_type=None):
+        super().__init__(
+            name, move_type, category, pp,
+            priority, target, accuracy,
+            effect_overrides, bases)
+
+        self.new_type = new_type
+
+    def execute(self, attacker, defender, battle, **kwargs):
+        super().execute(attacker, defender, battle, **kwargs)
+        defender.types.append(self.new_type)

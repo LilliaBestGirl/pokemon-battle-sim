@@ -17,11 +17,11 @@ class SleepTalk(NonDamagingMove):
     def __init__(
             self, name, move_type, category, pp,
             priority=0, target="opponent", accuracy=100,
-            effect_overrides=None):
+            effect_overrides=None, bases=None):
         super().__init__(
             name, move_type, category, pp,
             priority, target, accuracy,
-            effect_overrides)
+            effect_overrides, bases)
         
     def execute(self, attacker: Pokemon, defender: Pokemon, battle, **kwargs):
         super().execute(attacker, defender, battle, **kwargs)
@@ -48,11 +48,11 @@ class Copycat(NonDamagingMove):
     def __init__(
             self, name, move_type, category, pp,
             priority=0, target="opponent", accuracy=100,
-            effect_overrides=None):
+            effect_overrides=None, bases=None):
         super().__init__(
             name, move_type, category, pp,
             priority, target, accuracy,
-            effect_overrides)
+            effect_overrides, bases)
         
     def execute(self, attacker, defender, battle, **kwargs):
         last_move: Move = battle.turn_manager.last_move
@@ -71,11 +71,11 @@ class MirrorMove(NonDamagingMove):
     def __init__(
             self, name, move_type, category, pp,
             priority=0, target="opponent", accuracy=100,
-            effect_overrides=None):
+            effect_overrides=None, bases=None):
         super().__init__(
             name, move_type, category, pp,
             priority, target, accuracy,
-            effect_overrides)
+            effect_overrides, bases)
         
     def execute(self, attacker, defender, battle, **kwargs):
         last_move: Move = battle.turn_manager.last_move
@@ -94,11 +94,11 @@ class Assist(NonDamagingMove):
     def __init__(
             self, name, move_type, category, pp,
             priority=0, target="opponent", accuracy=100,
-            effect_overrides=None):
+            effect_overrides=None, bases=None):
         super().__init__(
             name, move_type, category, pp,
             priority, target, accuracy,
-            effect_overrides)
+            effect_overrides, bases)
         
     def execute(self, attacker, defender, battle, **kwargs):
         trainer = battle.get_trainer_of(attacker)
@@ -127,17 +127,40 @@ class Mimic(NonDamagingMove):
     def __init__(
             self, name, move_type, category, pp,
             priority=0, target="opponent", accuracy=100,
-            effect_overrides=None):
+            effect_overrides=None, bases=None):
         super().__init__(
             name, move_type, category, pp,
             priority, target, accuracy,
-            effect_overrides)
+            effect_overrides, bases)
         
     def execute(self, attacker, defender, battle, **kwargs):
-        defender_last_move: Move = defender.last_move
+        defender_last_move: Move = defender.battle_flags.last_used_move
+        if not defender_last_move:
+            print("But it failed!")
+            return
+        
+        defender_last_move.mimicked = True
+        attacker.moves[attacker.moves.index(self)] = defender_last_move
+
+class Sketch(NonDamagingMove):
+    can_be_copycat_called = False
+    can_be_called_by_sleep_talk = False
+    can_be_assist_called = False
+    can_be_mirrored = False
+
+    def __init__(
+            self, name, move_type, category, pp,
+            priority=0, target="opponent", accuracy=100,
+            effect_overrides=None, bases=None):
+        super().__init__(
+            name, move_type, category, pp,
+            priority, target, accuracy,
+            effect_overrides, bases)
+        
+    def execute(self, attacker, defender, battle, **kwargs):
+        defender_last_move: Move = defender.last_used_move
         if defender_last_move is None:
             print("But it failed!")
             return
         
-        defender.last_move.pp = 5
         attacker.moves[attacker.moves.index(self)] = defender_last_move

@@ -9,7 +9,7 @@ if TYPE_CHECKING:
 
 class HitCheck(BattleEffect):
     def semi_invulnerable_hit_check(self, attacker: Pokemon, defender: Pokemon, move: Move):
-        state = getattr(defender, "is_semi_invulnerable", None)
+        state = getattr(defender, "semi_invulnerable", None)
         overrides = getattr(move, "effect_overrides", [])
 
         if not state or state not in SEMI_INVULNERABLE_STATES:

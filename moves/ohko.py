@@ -8,11 +8,11 @@ class OHKOMove(DamagingMove):
             self, name, move_type, category, pp=0,
             priority=0, target="opponent", accuracy=100,
             base_power=0, effect_overrides=None,
-            makes_contact=False):
+            makes_contact=False, bases=None):
         super().__init__(
             name, move_type, category, pp,
             priority, target, accuracy, base_power,
-            effect_overrides, makes_contact)
+            effect_overrides, makes_contact, bases)
 
     def execute(self, attacker, defender, battle, **kwargs):
         if attacker.battle_flags.destiny_bond:

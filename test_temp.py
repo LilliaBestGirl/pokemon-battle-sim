@@ -3,6 +3,7 @@ from core.pokemon import Pokemon
 mew = Pokemon(
     name="Mew",
     types=["Psychic"],
+    gender="Genderless",
     ability=None, # * For now
     moves=[],
     base_stats= {
@@ -20,6 +21,7 @@ mew = Pokemon(
 celebi = Pokemon(
     name="Celebi",
     types=["Grass", "Psychic"],
+    gender="Genderless",
     ability=None, # * For now
     moves=[],
     base_stats= {
@@ -36,7 +38,8 @@ celebi = Pokemon(
 
 silvally = Pokemon(
     name="Silvally",
-    types=["Rock"],
+    types=["Fairy"],
+    gender="Genderless",
     ability=None, # * For now
     moves=[],
     base_stats= {

@@ -6,6 +6,7 @@ from core.battle_components.terrain_manager import TerrainManager
 from core.battle_components.hazard_manager import HazardManager
 from core.battle_components.screen_manager import ScreenManager
 from core.battle_components.turn_manager import TurnManager
+from core.battle_components.field_flags import FieldFlags
 from moves.base import Move
 from moves.utility import ScreenMove, WeatherSettingMove
 from moves.damaging import DamagingMove
@@ -27,6 +28,7 @@ class Battle:
         self.terrain = TerrainManager(self)
         self.hazard_manager = HazardManager(trainer1, trainer2, self)
         self.screen_manager = ScreenManager(trainer1, trainer2, self)
+        self.field_flags = FieldFlags(self)
 
         self.turn_manager = TurnManager(self, trainer1, trainer2)
 
@@ -194,27 +196,6 @@ class Battle:
 
     # ! For testing purposes only, remove once finished
     def simulate_three_turns(self):
-        reflect = ScreenMove(
-            name="Reflect",
-            type="Status",
-            category="Psychic",
-            screen="Reflect"
-        )
-
-        aurora_veil = ScreenMove(
-            name="Aurora Veil",
-            type="Status",
-            category="Ice",
-            screen="Aurora Veil"
-        )
-
-        tackle = DamagingMove(
-            name="Tackle",
-            type="Normal",
-            category="Physical",
-            base_power=40,
-        )
-
         sunny_day = WeatherSettingMove(
             name="Sunny Day",
             type="Fire",

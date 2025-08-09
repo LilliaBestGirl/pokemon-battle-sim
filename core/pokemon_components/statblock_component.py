@@ -3,7 +3,7 @@ from utils.data import NATURES, STAT_CHANGE_DESCRIPTORS
 from utils.rules import WEATHER_EFFECTS
 
 class StatBlock:
-    def __init__(self, base_stats, level, evs, ivs, nature, owner):
+    def __init__(self, base_stats, level, evs, ivs, nature, friendship, owner):
         self.base_stats = base_stats
         self.stat_changes = {
             "atk": 0,
@@ -22,6 +22,7 @@ class StatBlock:
         self.nature = nature
         self.nature_mod = NATURES.get(nature, (1.0, 1.0, 1.0 ,1.0, 1.0))
         self.owner = owner
+        self.friendship = friendship
         self.weight = 0 # ! Data from PokeAPI
 
         self.max_hp = self.calculate_stat("hp")

@@ -1,10 +1,17 @@
 from __future__ import annotations
 from typing import TYPE_CHECKING
 from random import choice
+from enum import Enum, auto
 
 if TYPE_CHECKING:
     from core.pokemon import Pokemon
     from moves.base import Move
+
+class ActionType(Enum):
+    MOVE = auto()
+    SWITCH = auto()
+    TERA = auto()
+    # NOTE: Add mega evolution, Z-move, Dynamax, and possibly item
 
 class Action:
     def __init__(
@@ -15,16 +22,16 @@ class Action:
         self.speed: int = speed
         self.actor: Pokemon = pokemon
         self.move: Move = move
-        self.action_type: str = action_type
+        self.action_type: ActionType = action_type
         self.target: Pokemon = target
 
     def __lt__(self, other):
-        if self.action_type == "switch" and other.action_type != "switch":
+        if self.action_type == ActionType.SWITCH and other.action_type != ActionType.SWITCH:
             return True
-        if other.action_type == "switch" and self.action_type != "switch":
+        if other.action_type == ActionType.SWITCH and self.action_type != ActionType.SWITCH:
             return False
         
-        if self.action_type == "switch" and other.action_type == "switch":
+        if self.action_type == ActionType.SWITCH and other.action_type == ActionType.SWITCH:
             if self.speed != other.speed:
                 return self.speed > other.speed
             return choice([True, False])
@@ -62,7 +69,7 @@ class ActionManager:
         
         return None
     
-    def sort_actions(self, trick_room=False):
+    def sort_actions(self, trick_room):
         for action in self.actions:
             action.speed = action.actor.stats.get_modified_stat(action.actor.stats.speed, "spd")
 

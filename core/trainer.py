@@ -19,7 +19,7 @@ class Trainer:
         return None
 
     def switch_pokemon(self, new_index=None):
-        available = [i for i, p in enumerate(self.team) if p.current_hp > 0 and p is not self.active_pokemon]
+        available = [i for i, p in enumerate(self.team) if p.stats.current_hp > 0 and p is not self.active_pokemon]
 
         if not available:
             print(f'{self.name} has no available Pokémon to switch into.')

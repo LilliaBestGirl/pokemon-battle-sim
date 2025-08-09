@@ -1,7 +1,8 @@
 from __future__ import annotations
-from typing import TYPE_CHECKING, Dict, Tuple
+from typing import TYPE_CHECKING, List, Dict, Tuple
 from random import random
 from core.status import Sleep
+from utils.rules import GRAVITY_DISABLED
 
 if TYPE_CHECKING:
     from core.pokemon import Pokemon
@@ -10,14 +11,21 @@ if TYPE_CHECKING:
 class BattleFlags:
     def __init__(self, owner: Pokemon):
         self.owner = owner
+        self.original_types = owner.types[:]
         self.just_switched_in = False
-        self.damage_taken = 0
+        self.grounded = True
+        self.roosting = False
         self.ate_a_berry = False
         self.consumed_or_lost_item = False
 
+        self.damage_taken: int = 0
+        self.hit_by: Move = None
+        self.damage_stored: int = 0
+
+        self.disabled_moves: List[Dict] = []
         self.substitute: Tuple[int, int] | None = None # Substitute: (Current HP, Max HP)
         self.stockpile = 0
-        self.rooted = False
+        self.uproar = False
         self.ingrained = False
         self.enduring = False
         self.snatch_prepared = False
@@ -30,6 +38,8 @@ class BattleFlags:
 
         self.last_used_move = None
         self.locked_move = None
+        self.locked_counter = 0
+        self.tormented = False
         self.cannot_switch = False
         self.flinched = False
 
@@ -38,6 +48,7 @@ class BattleFlags:
         self.focused = False
         self.heating_up = False
         self.shell_trap = False
+        self.shell_trap_triggered = False
 
         self.semi_invulnerable = None
         self.sky_drop_suppressed = False
@@ -50,6 +61,9 @@ class BattleFlags:
             "confused": {"active": False, "counter": 0}, # Counter depends on RNG
             "heal_block": {"active": False, "counter": 0}, # Counter starts at 5
             "bound": {"active": False, "counter": 0}, # Counter depends on RNG
+            "bide": {"active": False, "counter": 0}, # Counter starts at 2
+            "magnet_rise": {"active": False, "counter": 0}, # Counter starts at 5
+            "telekinesis": {"active": False, "counter": 0}, # Counter starts at 3
         }
         self.bound_source: Move | None = None
 
@@ -58,9 +72,12 @@ class BattleFlags:
         self.nightmare: bool = False
 
         self.seeded: bool = False
+        self.aqua_ring: bool = False
 
     def on_turn_end(self):
         self.protected = False
+
+        self.disabled_moves_tick()
 
         for flag, data in self.timed_flags.items():
             if data["active"]:
@@ -79,12 +96,18 @@ class BattleFlags:
             self.owner.take_damage(10) # ! 10 is a placeholder, calculate damage based on the binding move
             print(f"{self.owner.name} was hurt by {self.owner.battle_flags.bound_source.name}")
 
+            if self.timed_flags["bide"]["active"]:
+                self.damage_stored += 10
+
         if self.timed_flags["drowsy"]["counter"] <= 0:
             self.owner.status.apply_status(Sleep())
 
         if self.cursed:
             max_hp = self.owner.stats.max_hp
-            self.owner.take_damage(max_hp // 4)
+            damage = max_hp // 4
+            self.owner.take_damage(damage)
+            if self.timed_flags["bide"]["active"]:
+                self.damage_stored += damage
 
         if self.salt_cure:
             if any(t in ["Water", "Steel"] for t in self.owner.types):
@@ -95,15 +118,20 @@ class BattleFlags:
             print(f"{self.owner.name} was hurt by Salt Cure!")
             self.owner.take_damage(damage)
 
+            if self.timed_flags["bide"]["active"]:
+                self.damage_stored += damage
+
         if self.nightmare:
             damage = self.owner.stats.max_hp // 4
-            print(f"{self.owner.name} was hurt by Nightmare!")
-            self.owner.take_damage(damage)
+            if isinstance(self.owner.status.status, Sleep):
+                print(f"{self.owner.name} was hurt by Nightmare!")
+                self.owner.take_damage(damage)
+
+                if self.timed_flags["bide"]["active"]:
+                    self.damage_stored += damage
 
         if self.seeded:
-            damage = self.owner.stats.max_hp // 8
-            print(f"{self.owner.name}'s strength was sapped by Seed!")
-            self.owner.take_damage(damage)
+            self.owner.status.handle_leech_seed()
 
     def on_switch_out(self):
         self.destiny_bond = False
@@ -144,3 +172,49 @@ class BattleFlags:
             return False
         
         return True
+    
+    def disable_move(self, move):
+        self.disabled_moves.append({
+            "move": move,
+            "counter": 4
+        })
+
+    def is_move_disabled(self, move):
+        return any(entry["move"].name == move.name for entry in self.disabled_moves)
+    
+    def can_use_move(self, move):
+        if self.is_move_disabled(move):
+            print("Disabled")
+            return False
+
+        if self.timed_flags["taunted"]["active"] and move.category == "Status":
+            print("Taunt")
+            return False
+        
+        if self.owner.battle.field_flags.gravity and move.name in GRAVITY_DISABLED:
+            print("Gravity disabled")
+            return False
+
+        if self.tormented and self.last_used_move.name == move.name:
+            print("Tormented")
+            return False
+
+        if self.locked_move is not None and move.name != self.locked_move.name:
+            print("Locked")
+            return False
+
+        return True
+
+    def disabled_moves_tick(self):
+        for move in self.disabled_moves:
+            move["counter"] -= 1
+            if move["counter"] <= 0:
+                self.disabled_moves.remove(move)
+                print(f"{self.owner.name}'s {move['move'].name} is no longer disabled!")
+
+    def force_ground(self):
+        self.grounded = True
+
+        if self.semi_invulnerable in ["Fly", "Bounce"]:
+            self.semi_invulnerable = None
+            self.locked_move = None

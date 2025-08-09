@@ -42,13 +42,13 @@ class StatusComponent:
             return
         
         turns = randint(2, 5)
-        self.owner.battle_flags["confused"]["active"] = True
-        self.owner.battle_flags["confused"]["counter"] = turns
+        self.owner.battle_flags.timed_flags["confused"]["active"] = True
+        self.owner.battle_flags.timed_flags["confused"]["counter"] = turns
         print(f"{self.owner.name} became confused!")
 
     def clear_confusion(self):
-        self.owner.battle_flags["confused"]["active"] = False
-        self.owner.battle_flags["confused"]["counter"] = 0
+        self.owner.battle_flags.timed_flags["confused"]["active"] = False
+        self.owner.battle_flags.timed_flags["confused"]["counter"] = 0
         print(f"{self.owner.name} snapped out of confusion!")
     
     def can_act(self):
@@ -65,7 +65,7 @@ class StatusComponent:
         return True
     
     def check_confusion(self):
-        if self.battle_flags.timed_flags["confused"]["counter"] <= 0:
+        if self.owner.battle_flags.timed_flags["confused"]["counter"] <= 0:
             self.clear_confusion()
             return True
 
@@ -80,15 +80,19 @@ class StatusComponent:
 
             print(f"{self.name} hurt itself in confusion!")
             self.take_damage(damage)
-            self.battle_flags.timed_flags["confused"]["counter"] -= 1
+            self.owner.battle_flags.timed_flags["confused"]["counter"] -= 1
             return False
         else:
-            self.battle_flags.timed_flags["confused"]["counter"] -= 1
+            self.owner.battle_flags.timed_flags["confused"]["counter"] -= 1
             return True
 
     def handle_leech_seed(self):
-        damage = max(1, floor(self.owner.stats.max_hp * 0.1))
-        self.owner.take_damage(damage)
+        damage = self.owner.stats.max_hp // 8
+        opposing_trainer = self.owner.battle.get_opposing_trainer(self.owner)
 
-        self.owner.battle_flags.seed_source.stats.current_hp = min(self.owner.battle_flags.seed_source.stats.current_hp + damage, self.owner.battle_flags.seed_source.stats.max_hp)
-        print("Leech Seed healed the attacker!")
+        self.owner.take_damage(damage)
+        print(f"{self.owner.name}'s strength was sapped by Seed!")
+        opposing_trainer.active_pokemon.stats.current_hp = min(opposing_trainer.active_pokemon.stats.current_hp + damage, opposing_trainer.active_pokemon.stats.max_hp)
+
+        if self.owner.battle_flags.timed_flags["bide"]["active"]:
+            self.owner.battle_flags.damage_stored += damage
