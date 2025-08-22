@@ -16,10 +16,18 @@ class RapidSpin(DamagingMove):
         
     def execute(self, attacker, defender, battle, **kwargs):
         super().execute(attacker, defender, battle, **kwargs)
+        trainer = battle.get_trainer_of(attacker)
 
-        # TODO: Also remove trap moves (Fire Spin, Sand Tomb) and Leech Seed
-        if battle.hazard_manager.hazards[attacker.trainer]:
-            battle.hazard_manager.remove_hazards(attacker.trainer)
+        if battle.hazard_manager.hazards[trainer]:
+            battle.hazard_manager.remove_hazards(trainer)
+
+        if attacker.battle_flags.timed_flags["bound"]["active"]:
+            attacker.battle_flags.timed_flags["bound"]["active"] = False
+            attacker.battle_flags.timed_flags["bound"]["counter"] = 0
+            attacker.battle_flags.cannot_switch = False
+            attacker.battle_flags.bound_source = None
+
+        attacker.battle_flags.seeded = False
 
 class Defog(NonDamagingMove):
     def __init__(

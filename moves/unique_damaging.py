@@ -1,13 +1,15 @@
 from __future__ import annotations
 from typing import TYPE_CHECKING
-from moves.base import DamagingMove, DynamicPowerMove
+from moves.base import DamagingMove
 from core.effects import boost_or_drop_stat
 from core.status import Sleep
 from core.damage import does_move_hit
 from utils.enums_data import MoveBase
+from utils.rules import WEATHER_EFFECTS, TERRAIN_EFFECTS
 
 if TYPE_CHECKING:
     from core.pokemon import Pokemon
+    from battle import Battle
 
 class KnockOff(DamagingMove):
     def __init__(
@@ -119,7 +121,7 @@ class Uproar(DamagingMove):
 
         super().execute(attacker, defender, **kwargs)
 
-class SpitUp(DynamicPowerMove):
+class SpitUp(DamagingMove):
     def __init__(
             self, name, move_type, category, pp=0,
             priority=0, target="opponent", accuracy=100,
@@ -130,7 +132,7 @@ class SpitUp(DynamicPowerMove):
             priority, target, accuracy, base_power,
             effect_overrides, makes_contact, bases)
         
-    def calculate_base_power(self, attacker: Pokemon, defender: Pokemon):
+    def get_base_power(self, attacker: Pokemon, defender: Pokemon):
         stockpile_count = attacker.battle_flags.stockpile
 
         return 100 * stockpile_count
@@ -234,12 +236,101 @@ class ShellTrap(DamagingMove):
         else:
             print("But it failed!")
 
-class Belch(DamagingMove):
-    can_be_copycat_called = False
-    can_be_assist_called = False
-    can_be_called_by_sleep_talk = False
-    can_be_mirrored = False
+class Feint(DamagingMove):
+    def __init__(
+            self, name, move_type, category, pp=0,
+            priority=2, target="opponent", accuracy=100,
+            base_power=30, effect_overrides=["bypasses_protect"],
+            makes_contact=True, bases=None):
+        super().__init__(
+            name, move_type, category, pp,
+            priority, target, accuracy, base_power,
+            effect_overrides, makes_contact, bases)
     
+    def execute(self, attacker: Pokemon, defender: Pokemon, battle, **kwargs):
+        super().execute(attacker, defender, battle, **kwargs)
+
+        if defender.battle_flags.protected:
+            defender.battle_flags.protected = False
+            defender.battle_flags.active_protect_move = None
+            print(f"{defender.name} is no longer protected!")
+
+class WeatherBall(DamagingMove):
+    def __init__(
+            self, name="Weather Ball", move_type="Normal",
+            category="Special", pp=0, priority=0,
+            target="opponent", accuracy=100,
+            base_power=50, effect_overrides=None,
+            makes_contact=False, bases=None):
+        super().__init__(
+            name, move_type, category, pp,
+            priority, target, accuracy, base_power,
+            effect_overrides, makes_contact, bases)
+        
+    def get_type(self, battle: Battle):
+        weather = battle.weather_manager.weather
+
+        if weather and WEATHER_EFFECTS[weather.name].get("weather_ball_mod", None):
+            mod = WEATHER_EFFECTS[weather.name]["weather_ball_mod"][0]
+            return mod
+        
+        return self.move_type
+    
+    def get_base_power(self, attacker: Pokemon, defender: Pokemon, battle: Battle):
+        weather = battle.weather_manager.weather
+
+        if weather and WEATHER_EFFECTS[weather.name].get("weather_ball_mod", None):
+            mod = WEATHER_EFFECTS[weather.name]["weather_ball_mod"][1]
+            return mod
+        
+        return self.base_power
+
+class TerrainPulse(DamagingMove):
+    def __init__(
+            self, name="Terrain Pulse", move_type="Normal",
+            category="Special", pp=0, priority=0,
+            target="opponent", accuracy=100,
+            base_power=50, effect_overrides=None,
+            makes_contact=False, bases=None):
+        super().__init__(
+            name, move_type, category, pp,
+            priority, target, accuracy, base_power,
+            effect_overrides, makes_contact, bases
+    )
+        
+    def get_type(self, battle):
+        terrain = battle.terrain_manager.terrain
+        
+        if terrain:
+            return TERRAIN_EFFECTS[terrain.name]["terrain_pulse_mod"][0]
+        
+        return self.move_type
+    
+    def get_base_power(self, attacker: Pokemon, defender: Pokemon, battle: Battle):
+        terrain = battle.terrain_manager.terrain
+        
+        if terrain:
+            return TERRAIN_EFFECTS[terrain.name]["terrain_pulse_mod"][1]
+        
+        return self.base_power
+        
+    def execute(self, attacker, defender, battle, **kwargs):
+        original_type = self.move_type
+        original_power = self.base_power
+
+        terrain = battle.terrain_manager.terrain
+        
+        if terrain:
+            new_type, new_power = TERRAIN_EFFECTS[terrain.name]["terrain_pulse_mod"]
+            self.move_type = new_type
+            self.base_power = new_power
+
+        super().execute(attacker, defender, battle, **kwargs)
+
+        self.move_type = original_type
+        self.base_power = original_power
+
+class SecretPower(DamagingMove):
     def __init__(
             self, name, move_type, category, pp=0,
             priority=0, target="opponent", accuracy=100,
@@ -250,8 +341,12 @@ class Belch(DamagingMove):
             priority, target, accuracy, base_power,
             effect_overrides, makes_contact, bases)
         
-    def execute(self, attacker: Pokemon, defender: Pokemon, battle, **kwargs):
-        if defender.battle_flags.ate_a_berry:
-            super().execute(attacker, defender, battle, **kwargs)
-        else:
-            print("But it failed!")
+    def execute(self, attacker, defender, battle, **kwargs):
+        super().execute(attacker, defender, battle, **kwargs)
+    
+        terrain = battle.terrain_manager.terrain
+        
+        if terrain:
+            secondary_effect = TERRAIN_EFFECTS[terrain.name]["secret_power_secondary"]
+
+            self.apply_secondary_effects(attacker, defender, secondary_effect, has_sheer_force=attacker.ability == "Sheer Force")

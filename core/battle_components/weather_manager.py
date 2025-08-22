@@ -19,6 +19,5 @@ class WeatherManager:
         print(f"{self.weather.name} became active!")
 
     def on_turn_end(self):
-        if self.weather:
-            if self.weather.on_turn_end():
-                self.weather = None
+        if self.weather and self.weather.on_turn_end():
+            self.weather = None

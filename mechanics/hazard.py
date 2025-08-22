@@ -29,7 +29,7 @@ class StealthRock(Hazard):
     def on_pokemon_switch_in(self, pokemon, battle):
         multiplier = self.get_type_multiplier("Rock", pokemon.types)
         damage_fraction = 0.125 * multiplier
-        damage = int(pokemon.max_hp * damage_fraction)
+        damage = int(pokemon.stats.max_hp * damage_fraction)
 
         if damage >= 0:
             pokemon.take_damage(damage)
@@ -59,7 +59,7 @@ class Spikes(Hazard):
             2: 0.166,
             3: 0.25
         }
-        damage = int(pokemon.max_hp * damage_per_layer[self.layers])
+        damage = int(pokemon.stats.max_hp * damage_per_layer[self.layers])
         if damage > 0:
             pokemon.take_damage(damage)
             print(f"{pokemon.name} was hurt by {self.name}!")
@@ -116,7 +116,7 @@ class SharpSteel(Hazard):
     def on_pokemon_switch_in(self, pokemon, battle):
         multiplier = self.get_type_multiplier("Steel", pokemon.types)
         damage_fraction = 0.125 * multiplier
-        damage = int(pokemon.max_hp * damage_fraction)
+        damage = int(pokemon.stats.max_hp * damage_fraction)
 
         print(f"{pokemon.name} was hurt by {self.name}!")
         pokemon.take_damage(damage)

@@ -63,7 +63,7 @@ class Burn(StatusCondition):
         super().__init__("Burned")
 
     def on_turn_end(self, pokemon):
-        damage = max(1, pokemon.max_hp // 16)
+        damage = max(1, pokemon.stats.max_hp // 16)
         pokemon.take_damage(damage)
         print(f"{pokemon.name} is hurt by the burn!")
 
@@ -72,7 +72,7 @@ class Poison(StatusCondition):
         super().__init__("Poisoned")
 
     def on_turn_end(self, pokemon):
-        damage = max(1, pokemon.max_hp // 8)
+        damage = max(1, pokemon.stats.max_hp // 8)
         pokemon.take_damage(damage)
         print(f"{pokemon.name} is hurt by the poison!")
 
@@ -83,7 +83,7 @@ class BadlyPoisoned(StatusCondition):
     
     def on_turn_end(self, pokemon):
         self.turns_active += 1
-        damage = max(1, (pokemon.max_hp // 16) * min(self.turns_active, 15))
+        damage = max(1, (pokemon.stats.max_hp // 16) * min(self.turns_active, 15))
         pokemon.take_damage(damage)
         print(f"{pokemon.name} is hurt by the poison!")
         

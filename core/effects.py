@@ -12,7 +12,6 @@ def apply_status(user, target: Pokemon, status: StatusCondition):
             return
         
         target.status.status = status
-        print(target.status.status.name)
         print(f"{target.name} is now {status}!")
 
 def confuse_target(user, target: Pokemon, **kwargs):

@@ -2,7 +2,10 @@ from copy import deepcopy
 from core.status import Paralysis, Sleep, Freeze, Burn, Poison
 from core.effects import apply_status, boost_or_drop_stat, cause_flinch
 from core.secondary_effect import SecondaryEffect
+from moves.base import DamagingMove
 from factories.secondary_effects_factory import create_secondary_effect
+
+from utils.enums_data import Environment
 
 # * Consider moving everything to YAML/JSON files
 
@@ -90,7 +93,7 @@ TERRAIN_EFFECTS = {
         "status_immunities": ["Asleep"],
         "moves_that_fail": ["Yawn", "Rest"],
         "boosted_moves": ["Rising Voltage", "Psyblade"],
-        "terrain_pulse_boost": ("Electric", 2.0), # * (Type change, damage multiplier)
+        "terrain_pulse_mod": ("Electric", 100), # * (Type change, damage multiplier)
         "nature_power_move": ["Thunderbolt"],
         "secret_power_secondary": SecondaryEffect(30, apply_status, status=Paralysis()),
         "abilities_activated": ["Surge Surfer", "Hadron Engine", "Quark Drive"],
@@ -102,7 +105,7 @@ TERRAIN_EFFECTS = {
         "boosted_types": {"Grass": 1.3}, # * 30% stronger, 50% in Gen 7
         "nerfed_moves": ["Earthquake", "Magnitude", "Bulldoze"],
         "increased_priority": ["Grassy Glide"],
-        "terrain_pulse_boost": ("Grass", 2.0), # * (Type change, damage multiplier)
+        "terrain_pulse_mod": ("Grass", 100), # * (Type change, damage multiplier)
         "nature_power_move": ["Energy Ball"],
         "secret_power_secondary": SecondaryEffect(30, apply_status, status=Sleep()),
         "abilities_activated": ["Grass Pelt"],
@@ -113,7 +116,7 @@ TERRAIN_EFFECTS = {
         "grounded_only": True,
         "boosted_types": {"Psychic": 1.3}, # * 30% stronger, 50% in Gen 7
         "priority_moves_fail": True,
-        "terrain_pulse_boost": ("Psychic", 2.0), # * (Type change, damage multiplier)
+        "terrain_pulse_mod": ("Psychic", 100), # * (Type change, damage multiplier)
         "nature_power_move": ["Psychic"],
         "secret_power_secondary": SecondaryEffect(30, boost_or_drop_stat, effect_type="stat", stat=["spd"], amount=1),
         "items_activated": ["Psychic Seed"],
@@ -126,12 +129,150 @@ TERRAIN_EFFECTS = {
         "boosted_moves": ["Misty Explosion"],
         "status_immunities": ["Asleep", "Burned", "Poisoned", "Paralyzed", "Frozen"],
         "moves_that_fail": ["Yawn", "Rest"],
-        "terrain_pulse_boost": ("Fairy", 2.0), # * (Type change, damage multiplier)
+        "terrain_pulse_mod": ("Fairy", 100), # * (Type change, damage multiplier)
         "nature_power_move": ["Moonblast"],
         "secret_power_secondary": SecondaryEffect(30, boost_or_drop_stat, effect_type="stat", stat=["spatk"], amount=1),
         "items_activated": ["Psychic Seed"],
         "camouflage_and_mimicry_type": "Psychic"
     }
+}
+
+PROTECTION_RULES = {
+    "Protect": {
+        "condition": "always",
+        "scope": "self",
+        "extra_effect": None,
+    },
+    "Detect": {
+        "condition": "always",
+        "scope": "self",
+        "extra_effect": None,
+    },
+    "Spiky Shield": {
+        "condition": "always",
+        "scope": "self",
+        "extra_effect": "deals_damage_on_contact"
+    },
+    "Baneful Bunker": {
+        "condition": "damaging_only",
+        "scope": "self",
+        "extra_effect": "poisons_on_contact"
+    },
+    "Burning Bulwark": {
+        "condition": "damaging_only",
+        "scope": "self",
+        "extra_effect": "burns_on_contact"
+    },
+    "King's Shield": {
+        "condition": "damaging_only",
+        "scope": "self",
+        "extra_effect": "lowers_attack_on_contact"
+    },
+    "Obstruct": {
+        "condition": "damaging_only",
+        "scope": "self",
+        "extra_effect": "lowers_defense_on_contact"
+    },
+    "Silk Trap": {
+        "condition": "damaging_only",
+        "scope": "self",
+        "extra_effect": "lowers_speed_on_contact"
+    },
+    "Crafty Shield": {
+        "condition": "status_only",
+        "scope": "team",
+        "extra_effect": None
+    },
+    "Mat Block": {
+        "condition": "damaging_only",
+        "scope": "team",
+        "extra_effect": None
+    },
+    "Wide Guard": {
+        "condition": "spread_only",
+        "scope": "team",
+        "extra_effect": None,
+    },
+    "Quick Guard": {
+        "condition": "priority_only",
+        "scope": "team",
+        "extra_effect": None,
+    }
+}
+
+NATURE_POWER_MOVES = {
+    (Environment.BUILDING, Environment.URBAN, Environment.GYM, Environment.BATTLEFIELD, Environment.LINK_BATTLE): DamagingMove(
+        name="Tri-Attack",
+        move_type="Normal",
+        category="Special",
+        pp=10,
+        base_power=80
+    ),
+    (Environment.CAVE,): DamagingMove(
+        name="Power Gem",
+        move_type="Rock",
+        category="Special",
+        pp=10,
+        base_power=80
+    ),
+    (Environment.SAND, Environment.ROCK, Environment.DEN, Environment.CROWN_TUNDRA): DamagingMove(
+        name="Earth Power",
+        move_type="Ground",
+        category="Special",
+        pp=10,
+        base_power=90
+    ),
+    (Environment.WATER,): DamagingMove(
+        name="Hydro Pump",
+        move_type="Water",
+        category="Special",
+        pp=10,
+        accuracy=80,
+        base_power=110
+    ),
+    (Environment.SNOW, Environment.ICE): DamagingMove(
+        name="Ice Beam",
+        move_type="Ice",
+        category="Special",
+        pp=10,
+        base_power=90
+    ),
+    (Environment.BRIDGE,): DamagingMove(
+        name="Air Slash",
+        move_type="Flying",
+        category="Special",
+        pp=10,
+        accuracy=95,
+        base_power=75
+    ),
+    (Environment.ELECTRIC_TERRAIN,): DamagingMove(
+        name="Thunderbolt",
+        move_type="Electric",
+        category="Special",
+        pp=10,
+        base_power=90
+    ),
+    (Environment.GRASSY_TERRAIN,): DamagingMove(
+        name="Energy Ball",
+        move_type="Grass",
+        category="Special",
+        pp=10,
+        base_power=90
+    ),
+    (Environment.PSYCHIC_TERRAIN,): DamagingMove(
+        name="Psychic",
+        move_type="Psychic",
+        category="Special",
+        pp=10,
+        base_power=90
+    ),
+    (Environment.MISTY_TERRAIN,): DamagingMove(
+        name="Moonblast",
+        move_type="Fairy",
+        category="Special",
+        pp=10,
+        base_power=90
+    )
 }
 
 TYPE_STATUS_IMMUNITIES = {

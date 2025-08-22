@@ -1,8 +1,8 @@
 from random import random
-from .base import DynamicPowerMove
+from .base import DamagingMove
 
 # * Eruption and Water Spout
-class UserHPBasedMove(DynamicPowerMove):
+class UserHPBasedMove(DamagingMove):
     def __init__(
             self, name, move_type, category, pp=0,
             priority=0, target="opponent", accuracy=100,
@@ -13,7 +13,7 @@ class UserHPBasedMove(DynamicPowerMove):
             priority, target, accuracy, base_power,
             effect_overrides, makes_contact, bases)
         
-    def calculate_base_power(self, attacker, defender, battle):
+    def get_base_power(self, attacker, defender, battle):
         attacker_current_hp = attacker.stats.current_hp
         attacker_max_hp = attacker.stats.max_hp
 
@@ -21,7 +21,7 @@ class UserHPBasedMove(DynamicPowerMove):
         return calculated_power if calculated_power > 1 else 1
 
 # * Crush Grip and Wring Out
-class TargetHPBasedMove(DynamicPowerMove):
+class TargetHPBasedMove(DamagingMove):
     def __init__(
             self, name, move_type, category, pp=0,
             priority=0, target="opponent", accuracy=100,
@@ -32,7 +32,7 @@ class TargetHPBasedMove(DynamicPowerMove):
             priority, target, accuracy, base_power,
             effect_overrides, makes_contact, bases)
         
-    def calculate_base_power(self, attacker, defender, battle):
+    def get_base_power(self, attacker, defender, battle):
         target_current_hp = defender.stats.current_hp
         target_max_hp = defender.stats.max_hp
 
@@ -40,7 +40,7 @@ class TargetHPBasedMove(DynamicPowerMove):
 
         return calculated_power if calculated_power > 1 else 1
     
-class UserLowHPMove(DynamicPowerMove):
+class UserLowHPMove(DamagingMove):
     def __init__(
             self, name, move_type, category, pp=0,
             priority=0, target="opponent", accuracy=100,
@@ -51,7 +51,7 @@ class UserLowHPMove(DynamicPowerMove):
             priority, target, accuracy, base_power,
             effect_overrides, makes_contact, bases)
 
-    def calculate_base_power(self, attacker, defender, battle):
+    def get_base_power(self, attacker, defender, battle):
         attacker_current_hp = attacker.stats.current_hp
         attacker_max_hp = attacker.stats.max_hp
 
@@ -70,7 +70,7 @@ class UserLowHPMove(DynamicPowerMove):
         else:
             return 20
         
-class FriendshipMove(DynamicPowerMove):
+class FriendshipMove(DamagingMove):
     def __init__(
             self, name, move_type, category, pp=0,
             priority=0, target="opponent", accuracy=100,
@@ -84,13 +84,13 @@ class FriendshipMove(DynamicPowerMove):
         
         self.friendship_base = friendship_base
         
-    def calculate_base_power(self, attacker, defender, battle):
+    def get_base_power(self, attacker, defender, battle):
         if self.friendship_base == "positive":
             return max(1, int(attacker.stats.friendship / 2.5))
         elif self.friendship_base == "negative":
             return max(1, int((255 - attacker.stats.friendship) / 2.5))
 
-class GyroBall(DynamicPowerMove):
+class GyroBall(DamagingMove):
     def __init__(
             self, name, move_type, category, pp=0,
             priority=0, target="opponent", accuracy=100,
@@ -100,8 +100,8 @@ class GyroBall(DynamicPowerMove):
             name, move_type, category, pp,
             priority, target, accuracy, base_power,
             effect_overrides, makes_contact, bases)
-
-    def calculate_base_power(self, attacker, defender, battle):
+        
+    def get_base_power(self, attacker, defender, battle):
         try:
             attacker_spd = attacker.stats.get_modified_stat(attacker.stats.speed, "spd")
             defender_spd = defender.stats.get_modified_stat(defender.stats.speed, "spd")
@@ -109,7 +109,7 @@ class GyroBall(DynamicPowerMove):
         except ZeroDivisionError:
             return 1
     
-class ElectroBall(DynamicPowerMove):
+class ElectroBall(DamagingMove):
     def __init__(
             self, name, move_type, category, pp=0,
             priority=0, target="opponent", accuracy=100,
@@ -120,7 +120,7 @@ class ElectroBall(DynamicPowerMove):
             priority, target, accuracy, base_power,
             effect_overrides, makes_contact, bases)
         
-    def calculate_base_power(self, attacker, defender, battle):
+    def get_base_power(self, attacker, defender, battle):
         attacker_spd = attacker.stats.get_modified_stat(attacker.stats.speed, "spd")
         defender_spd = defender.stats.get_modified_stat(defender.stats.speed, "spd")
 
@@ -140,7 +140,7 @@ class ElectroBall(DynamicPowerMove):
         else:
             return 150
 
-class HeavySlam(DynamicPowerMove):
+class HeavySlam(DamagingMove):
     def __init__(
             self, name, move_type, category, pp=0,
             priority=0, target="opponent", accuracy=100,
@@ -151,7 +151,7 @@ class HeavySlam(DynamicPowerMove):
             priority, target, accuracy, base_power,
             effect_overrides, makes_contact, bases)
         
-    def calculate_base_power(self, attacker, defender, battle):
+    def get_base_power(self, attacker, defender, battle):
         attacker_weight = attacker.stats.weight
         defender_weight = defender.stats.weight
 
@@ -171,7 +171,7 @@ class HeavySlam(DynamicPowerMove):
         else:
             return 120
     
-class LowKick(DynamicPowerMove):
+class LowKick(DamagingMove):
     def __init__(
             self, name, move_type, category, pp=0,
             priority=0, target="opponent", accuracy=100,
@@ -182,7 +182,7 @@ class LowKick(DynamicPowerMove):
             priority, target, accuracy, base_power,
             effect_overrides, makes_contact, bases)
         
-    def calculate_base_power(self, attacker, defender, battle):
+    def get_base_power(self, attacker, defender, battle):
         defender_weight = defender.stats.weight
 
         if defender_weight >= 200:
@@ -198,7 +198,7 @@ class LowKick(DynamicPowerMove):
         else:
             return 20
     
-class Magnitude(DynamicPowerMove):
+class Magnitude(DamagingMove):
     def __init__(
             self, name, move_type, category, pp=0,
             priority=0, target="opponent", accuracy=100,
@@ -212,7 +212,7 @@ class Magnitude(DynamicPowerMove):
         self.effect_overrides = effect_overrides or []
         self.magnitude_level = 0
 
-    def calculate_base_power(self, attacker, defender, battle):
+    def get_base_power(self, attacker, defender, battle):
         roll = random()
 
         if roll < 0.05:
@@ -241,7 +241,7 @@ class Magnitude(DynamicPowerMove):
         print(f"Magnitude {self.magnitude_level}!")
         super().execute(attacker, defender, battle, **kwargs)
 
-class GravApple(DynamicPowerMove):
+class GravApple(DamagingMove):
     def __init__(
             self, name, move_type, category, pp=0,
             priority=0, target="opponent", accuracy=100,
@@ -252,6 +252,46 @@ class GravApple(DynamicPowerMove):
             priority, target, accuracy, base_power,
             effect_overrides, makes_contact, bases)
         
-    def calculate_base_power(self, attacker, defender, battle):
+    def get_base_power(self, attacker, defender, battle):
         if battle.field_flags.gravity:
             return self.base_power * 1.5
+        return self.base_power
+    
+class RevengeMove(DamagingMove):
+    def __init__(
+            self, name, move_type, category, pp=0,
+            priority=0, target="opponent", accuracy=100,
+            base_power=0, effect_overrides=None,
+            makes_contact=False, bases=None):
+        super().__init__(
+            name, move_type, category, pp,
+            priority, target, accuracy, base_power,
+            effect_overrides, makes_contact, bases)
+        
+    def get_base_power(self, attacker, defender, battle):
+        if attacker.battle_flags.was_hit:
+            return self.base_power * 2
+        return self.base_power
+
+# * Stored Power and Power Trip
+class StatChangeScalingMove(DamagingMove):
+    def __init__(
+            self, name, move_type, category, pp=0,
+            priority=0, target="opponent", accuracy=100,
+            base_power=20, effect_overrides=None,
+            makes_contact=False, bases=None):
+        super().__init__(
+            name, move_type, category, pp,
+            priority, target, accuracy, base_power,
+            effect_overrides, makes_contact, bases)
+        
+    def get_base_power(self, attacker, defender, battle):
+        final_power = self.base_power
+
+        current_stat_changes = attacker.stats.stat_changes
+
+        for change in current_stat_changes.values():
+            if change > 0:
+                final_power += (20 * change)
+
+        return final_power

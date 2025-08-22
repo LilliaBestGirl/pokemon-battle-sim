@@ -1,7 +1,6 @@
 from __future__ import annotations
 from typing import TYPE_CHECKING
 from battle_effects.battle_effect import BattleEffect
-from utils.rules import SEMI_INVULNERABLE_STATES
 
 if TYPE_CHECKING:
     from core.pokemon import Pokemon
@@ -9,7 +8,9 @@ if TYPE_CHECKING:
 
 class HitCheck(BattleEffect):
     def semi_invulnerable_hit_check(self, attacker: Pokemon, defender: Pokemon, move: Move):
-        state = getattr(defender, "semi_invulnerable", None)
+        from utils.rules import SEMI_INVULNERABLE_STATES
+        
+        state = defender.battle_flags.semi_invulnerable
         overrides = getattr(move, "effect_overrides", [])
 
         if not state or state not in SEMI_INVULNERABLE_STATES:

@@ -1,4 +1,4 @@
-from core.trainer import Trainer
+from trainer.trainer import Trainer
 from core.pokemon import Pokemon
 from mechanics.hazard import Hazard
 
@@ -27,7 +27,7 @@ class HazardManager:
         else:
             print("But it failed!")
 
-    def apply_on_switch_in(self, pokemon: Pokemon, trainer: Trainer):
+    def on_switch_in(self, pokemon: Pokemon, trainer: Trainer):
         for hazard in self.hazards[trainer].values():
             hazard.on_pokemon_switch_in(pokemon, self.owner)
 

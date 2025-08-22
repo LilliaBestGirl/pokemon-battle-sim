@@ -18,8 +18,14 @@ class RandomMultistrikeMove(DamagingMove):
         if attacker.battle_flags.destiny_bond:
             attacker.battle_flags.destiny_bond = False
 
-        battle.turn_manager.last_move = self
-        battle.turn_manager.last_used_move[attacker] = self
+        battle.turn_manager.last_move = self.__class__(**self._copy_init_args())
+        attacker.battle_flags.last_used_move = self.__class__(**self._copy_init_args())
+
+        if self.current_pp == 0:
+            print(f"{self.name} has no PP left!")
+            return
+
+        self.current_pp -= 1
 
         if does_move_hit(attacker, defender, self, battle):
             times_hit = 0
@@ -64,8 +70,14 @@ class FixedMultistrikeMove(DamagingMove):
         if attacker.battle_flags.destiny_bond:
             attacker.battle_flags.destiny_bond = False
 
-        battle.turn_manager.last_move = self
-        battle.turn_manager.last_used_move[attacker] = self
+        battle.turn_manager.last_move = self.__class__(**self._copy_init_args())
+        attacker.battle_flags.last_used_move = self.__class__(**self._copy_init_args())
+
+        if self.current_pp == 0:
+            print(f"{self.name} has no PP left!")
+            return
+
+        self.current_pp -= 1
 
         if does_move_hit(attacker, defender, self, battle):
             times_hit = 0
@@ -101,8 +113,14 @@ class SequentialMultistrikeMove(DamagingMove):
         if attacker.battle_flags.destiny_bond:
             attacker.battle_flags.destiny_bond = False
 
-        battle.turn_manager.last_move = self
-        battle.turn_manager.last_used_move[attacker] = self
+        battle.turn_manager.last_move = self.__class__(**self._copy_init_args())
+        attacker.battle_flags.last_used_move = self.__class__(**self._copy_init_args())
+
+        if self.current_pp == 0:
+            print(f"{self.name} has no PP left!")
+            return
+
+        self.current_pp -= 1
 
         current_power = 0
         
@@ -130,8 +148,14 @@ class PopulationBomb(DamagingMove):
         if attacker.battle_flags.destiny_bond:
             attacker.battle_flags.destiny_bond = False
 
-        battle.turn_manager.last_move = self
-        battle.turn_manager.last_used_move[attacker] = self
+        battle.turn_manager.last_move = self.__class__(**self._copy_init_args())
+        attacker.battle_flags.last_used_move = self.__class__(**self._copy_init_args())
+
+        if self.current_pp == 0:
+            print(f"{self.name} has no PP left!")
+            return
+
+        self.current_pp -= 1
 
         for _ in range(self.max_hits):
             if does_move_hit(attacker, defender, self, battle):
@@ -158,8 +182,14 @@ class BeatUp(DamagingMove):
         if attacker.battle_flags.destiny_bond:
             attacker.battle_flags.destiny_bond = False
 
-        battle.turn_manager.last_move = self
-        battle.turn_manager.last_used_move[attacker] = self
+        battle.turn_manager.last_move = self.__class__(**self._copy_init_args())
+        attacker.battle_flags.last_used_move = self.__class__(**self._copy_init_args())
+
+        if self.current_pp == 0:
+            print(f"{self.name} has no PP left!")
+            return
+
+        self.current_pp -= 1
 
         team = battle.get_team(attacker)
         print(team) # DEBUG: remove once done

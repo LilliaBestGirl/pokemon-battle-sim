@@ -4,25 +4,26 @@ from random import random, uniform, randint
 from battle_effects.hit_check import HitCheck
 from battle_effects.weather_check import WeatherCheck
 from utils.data import TYPE_EFFECTIVENESS
-from utils.rules import WEATHER_EFFECTS, STAT_OVERRIDES
+# from utils.rules import WEATHER_EFFECTS, TERRAIN_EFFECTS, STAT_OVERRIDES
 
 if TYPE_CHECKING:
     from core.pokemon import Pokemon
-    from moves.base import Move
+    from moves.base import DamagingMove
     from battle import Battle
 
 hit_check = HitCheck()
 weather_check = WeatherCheck()
 
-def get_type_multiplier(move: Move, defender: Pokemon):
+def get_type_multiplier(move: DamagingMove, defender: Pokemon, battle: Battle):
     defender_types = defender.types
+
     if "freeze_dry_override" in getattr(move, "effect_overrides", []):
         multiplier = 1.0
         for dtype in defender_types:
             if dtype == "Water":
                 multiplier *= 2.0
             else:
-                multiplier *= TYPE_EFFECTIVENESS.get(move.move_type, {}).get(dtype, 1.0)
+                multiplier *= TYPE_EFFECTIVENESS.get(move.get_type(battle), {}).get(dtype, 1.0)
         return multiplier
     
     if move.move_type == "Ground":
@@ -55,7 +56,7 @@ def get_type_multiplier(move: Move, defender: Pokemon):
             return 1.0
 
         for dtype in defender_types:
-            m1 = TYPE_EFFECTIVENESS.get(move.move_type, {}).get(dtype, 1.0)
+            m1 = TYPE_EFFECTIVENESS.get(move.get_type(battle), {}).get(dtype, 1.0)
             m2 = TYPE_EFFECTIVENESS.get(secondary_type, {}).get(dtype, 1.0)
             
             combined_multiplier *= m1 * m2
@@ -64,11 +65,13 @@ def get_type_multiplier(move: Move, defender: Pokemon):
 
     multiplier = 1.0
     for dtype in defender_types:
-        effectiveness = TYPE_EFFECTIVENESS.get(move.move_type, {}).get(dtype, 1.0)
+        effectiveness = TYPE_EFFECTIVENESS.get(move.get_type(battle), {}).get(dtype, 1.0)
         multiplier *= effectiveness
     return multiplier
 
 def get_weather_multiplier(move_type, weather):
+    from utils.rules import WEATHER_EFFECTS
+
     weather_data = WEATHER_EFFECTS.get(weather, {})
     type_modifiers = weather_data.get("types_modified", {})
 
@@ -77,12 +80,24 @@ def get_weather_multiplier(move_type, weather):
 
     return weather_modifier
 
-def determine_stats_to_use(attacker: Pokemon, defender: Pokemon, move: Move, is_crit: bool):
+def get_terrain_multiplier(move_type, terrain):
+    from utils.rules import TERRAIN_EFFECTS
+
+    terrain_data = TERRAIN_EFFECTS.get(terrain, {})
+    type_modifiers = terrain_data.get("types_modified", {})
+
+    terrain_modifier = type_modifiers.get(move_type, 1.0)
+
+    return terrain_modifier
+
+def determine_stats_to_use(attacker: Pokemon, defender: Pokemon, move: DamagingMove, is_crit: bool):
     effect_overrides = getattr(move, "effect_overrides", [])
     ignore_buffs = is_crit or "ignore_defense_buffs" in effect_overrides
     ignore_debuffs = is_crit
 
     for override in effect_overrides:
+        from utils.rules import STAT_OVERRIDES
+
         if override in STAT_OVERRIDES:
             """
                 * Foul Play uses the defender's attack stat and its current stage during calculation
@@ -124,7 +139,7 @@ def determine_stats_to_use(attacker: Pokemon, defender: Pokemon, move: Move, is_
 
     return attacker.stats.attack, defender.stats.defense
 
-def get_crit_stage(attacker: Pokemon, move: Move):
+def get_crit_stage(attacker: Pokemon, move: DamagingMove):
     crit_stage = attacker.stats.crit_stage
 
     if getattr(move, "crit_stage", 0):
@@ -152,7 +167,7 @@ def stage_to_multiplier(stage):
     else:
         return 3 / (3 - stage)
 
-def does_move_hit(attacker: Pokemon, defender: Pokemon, move: Move, battle: Battle):
+def does_move_hit(attacker: Pokemon, defender: Pokemon, move: DamagingMove, battle: Battle):
     weather = getattr(battle.weather_manager.weather, "name", "Clear")
     gravity_active = battle.field_flags.gravity
 
@@ -181,9 +196,9 @@ def does_move_hit(attacker: Pokemon, defender: Pokemon, move: Move, battle: Batt
     final_accuracy = min(max(effective_accuracy * (acc_mod / eva_mod), 1), 100)
     return uniform(0, 100) <= final_accuracy
 
-def calculate_damage(attacker: Pokemon, defender: Pokemon, move: Move, battle: Battle, **kwargs):
+def calculate_damage(attacker: Pokemon, defender: Pokemon, move: DamagingMove, battle: Battle, **kwargs):
     weather = getattr(battle.weather_manager.weather, "name", None)
-    terrain = getattr(battle.terrain, "name", None)
+    terrain = getattr(battle.terrain_manager.terrain, "name", None)
     screens = battle.screen_manager.screens[battle.get_trainer_of(attacker)]
     crit_stage = get_crit_stage(attacker, move)
     is_crit = random() < crit_chance(crit_stage)
@@ -197,16 +212,17 @@ def calculate_damage(attacker: Pokemon, defender: Pokemon, move: Move, battle: B
     
     A, D = determine_stats_to_use(attacker, defender, move, is_crit)
 
-    power = kwargs.get("base_power_override", move.base_power) # TODO: Eventually, check if attacker has Sheer Force
+    power = move.get_base_power(attacker, defender, battle) # TODO: Eventually, check if attacker has Sheer Force
 
-    modifier = get_type_multiplier(move, defender)
-    stab_multiplier = 1.5 if move.move_type in attacker.types else 1.0
-    weather_multiplier = weather_check.get_weather_multiplier(move.move_type, weather)
+    modifier = get_type_multiplier(move, defender, battle)
+    stab_multiplier = 1.5 if move.get_type(battle) in attacker.types else 1.0
+    weather_multiplier = weather_check.get_weather_multiplier(move.get_type(battle), weather)
+    terrain_multiplier = get_terrain_multiplier(move.get_type(battle), terrain)
     crit_multiplier = 1.5 if is_crit else 1.0
-    damage_roll = randint(85,100) / 100
+    damage_roll = randint(85, 100) / 100
 
     # TODO: Add more variables once implemented (ex. weather boosts)
-    damage = (((2 * attacker.stats.level / 5 + 2) * power * A / D) / 50 + 2) * modifier * weather_multiplier * stab_multiplier * crit_multiplier * damage_roll
+    damage = (((2 * attacker.stats.level / 5 + 2) * power * A / D) / 50 + 2) * modifier * weather_multiplier * terrain_multiplier * stab_multiplier * crit_multiplier * damage_roll
 
     if "Aurora Veil" in screens:
         damage *= 0.5

@@ -4,7 +4,6 @@ from moves.base import DamagingMove
 
 if TYPE_CHECKING:
     from core.pokemon import Pokemon
-    from moves.base import Move
     from battle import Battle
 
 class Counter(DamagingMove):
@@ -68,23 +67,23 @@ class MirrorCoat(DamagingMove):
         if attacker.battle_flags.destiny_bond:
             attacker.battle_flags.destiny_bond = False
 
-            battle.turn_manager.last_move = self.__class__(**self._copy_init_args())
-            attacker.battle_flags.last_used_move = self.__class__(**self._copy_init_args())
+        battle.turn_manager.last_move = self.__class__(**self._copy_init_args())
+        attacker.battle_flags.last_used_move = self.__class__(**self._copy_init_args())
 
-            attack = attacker.battle_flags.hit_by
-            damage_taken = attacker.battle_flags.damage_taken
+        attack = attacker.battle_flags.hit_by
+        damage_taken = attacker.battle_flags.damage_taken
 
-            if attack:
-                if attack.category == "Special":
-                    if damage_taken == 0 or attacker.battle_flags.substitute:
-                        print(f"{attacker.name}'s Mirror Coat failed!")
-                        return
+        if attack:
+            if attack.category == "Special":
+                if damage_taken == 0 or attacker.battle_flags.substitute:
+                    print(f"{attacker.name}'s Mirror Coat failed!")
+                    return
 
-                    damage = damage_taken * 2
-                    defender.take_damage(damage)
-                    print(f"{attacker.name} reflected the attack for {damage} damage!")
+                damage = damage_taken * 2
+                defender.take_damage(damage)
+                print(f"{attacker.name} reflected the attack for {damage} damage!")
 
-                    attacker.battle_flags.damage_taken = 0
+                attacker.battle_flags.damage_taken = 0
             else:
                 print("But it failed!")
         else:
@@ -98,7 +97,7 @@ class Bide(DamagingMove):
 
     def __init__(
             self, name, move_type, category, pp=0,
-            priority=-5, target="opponent", accuracy=100,
+            priority=1, target="opponent", accuracy=100,
             base_power=0, effect_overrides=None,
             makes_contact=False, bases=None):
         super().__init__(
@@ -112,10 +111,8 @@ class Bide(DamagingMove):
 
             if attacker.battle_flags.bide_counter == 0:
                 damage = attacker.battle_flags.damage_stored * 2
-                attacker.battle_flags.bide_active = False
-                attacker.battle_flags.bide_damage = 0
                 print(f"{attacker.name} unleashed energy for {damage} damage!")
-                defender.take_damage(damage)  # Neutral damage
+                defender.take_damage(damage)
                 attacker.battle_flags.damage_stored = 0
             else:
                 print(f"{attacker.name} is storing energy...")

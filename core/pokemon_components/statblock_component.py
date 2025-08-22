@@ -30,7 +30,11 @@ class StatBlock:
 
     @property
     def attack(self):
-        calculated_stat = self.calculate_stat("atk")
+        if self.owner.battle_flags.power_trick:
+            calculated_stat = self.calculate_stat("def")
+        else:
+            calculated_stat = self.calculate_stat("atk")
+        
         if self.owner.status.is_burned():
             calculated_stat *= 0.5
         # TODO: Check for Huge Power
@@ -38,7 +42,11 @@ class StatBlock:
     
     @property
     def defense(self):
-        calculated_stat = self.calculate_stat("def")
+        if self.owner.battle_flags.power_trick:
+            calculated_stat = self.calculate_stat("atk")
+        else:
+            calculated_stat = self.calculate_stat("def")
+            
         calculated_stat = self.get_weather_boosted_stat(calculated_stat, "def")
         return calculated_stat
     
@@ -52,7 +60,6 @@ class StatBlock:
     def special_defense(self):
         calculated_stat = self.calculate_stat("spdef")
         calculated_stat = self.get_weather_boosted_stat(calculated_stat, "spdef")
-        # TODO: Check if Rock type and sandstorm is active
         return calculated_stat
     
     @property
@@ -113,7 +120,7 @@ class StatBlock:
         if not self.owner.battle or not self.owner.battle.weather_manager.weather:
             return stat_value
         
-        weather = self.owner.battle.weather
+        weather = self.owner.battle.weather_manager.weather
         weather_rules = WEATHER_EFFECTS.get(weather.name, {})
         stat_boosts = weather_rules.get("stat_boost", {})
 

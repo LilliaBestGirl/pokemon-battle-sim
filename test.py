@@ -1,12 +1,12 @@
-from time import sleep
-from core.trainer import Trainer
+from trainer.user_trainer import UserTrainer
+from trainer.ai_trainer import AITrainer
 from battle import Battle
 
 from moves.base import DamagingMove
 from moves.damaging import (MultiTurnMove, LevelBasedDamageMove,
                             ChargingMove, DrainingMove, PivotMove)
 from moves.multistrike import RandomMultistrikeMove
-from moves.utility import HazardSettingMove
+from moves.utility import HazardSettingMove, ForceSwitchStatusMove
 from moves.dynamic_power import (GyroBall, ElectroBall, UserHPBasedMove,
                                  UserLowHPMove, GravApple, FriendshipMove)
 from moves.unique_damaging import FakeOut
@@ -14,16 +14,16 @@ from moves.unique_non_damaging import Disable
 
 from mechanics.hazard import StealthRock
 
-from test_temp import mew, celebi, silvally
+from test_temp import mew, celebi, silvally, charizard
 
-trainer1 = Trainer(
+trainer1 = UserTrainer(
     name="Joey",
-    team=[mew]
+    team=[mew, celebi]
 )
 
-trainer2 = Trainer(
+trainer2 = AITrainer(
     name="Lance",
-    team=[celebi, silvally]
+    team=[charizard, silvally]
 )
 
 tackle = DamagingMove(
@@ -63,6 +63,14 @@ flying_press = DamagingMove(
     base_power=100,
     makes_contact=True,
     effect_overrides=["flying_type_secondary"]
+)
+
+flamethrower = DamagingMove(
+    name="Flamethrower",
+    move_type="Fire",
+    category="Special",
+    pp=15,
+    base_power=90
 )
 
 thunderbolt = DamagingMove(
@@ -127,6 +135,7 @@ giga_drain = DrainingMove(
     pp=10,
     base_power=75,
     accuracy=100,
+    drain_fraction=0.5
 )
 
 stealth_rock = HazardSettingMove(
@@ -149,6 +158,7 @@ fake_out = FakeOut(
     move_type="Normal",
     category="Physical",
     pp=10,
+    priority=3,
     base_power=40,
     accuracy=100,
     makes_contact=True
@@ -166,6 +176,7 @@ u_turn = PivotMove(
     move_type="Bug",
     category="Physical",
     pp=20,
+    base_power=70,
     makes_contact=True
 )
 
@@ -185,15 +196,28 @@ return_move = FriendshipMove(
     friendship_base="positive"
 )
 
+whirlwind = ForceSwitchStatusMove(
+    name="Whirlwind",
+    move_type="Normal",
+    category="Status",
+    pp=20
+)
+
 battle = Battle(trainer1, trainer2)
 
 mew.battle = battle
 celebi.battle = battle
 silvally.battle = battle
+charizard.battle = battle
 
-mew.moves = [thunderbolt, grav_apple]
-mew.stats.current_hp = 10
+mew.moves = [thunderbolt, whirlwind]
+celebi.moves = [thunderbolt, giga_drain]
+silvally.moves = [tackle, stealth_rock]
+charizard.moves = [seismic_toss]
 
-return_move.execute(mew, silvally, battle)
+trainer1.active_pokemon = mew
+trainer2.active_pokemon = charizard
 
-# battle.simulate_three_turns()
+# battle.start()
+
+battle.turn_manager.simulate_three_turns()

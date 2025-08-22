@@ -34,16 +34,16 @@ class Mist(Screen):
     name = "Mist"
     message = "Your team became shrouded in mist!"
     def __init__(self, turns_active):
-        super().__init__("Mist", turns_active, breakable=False)
+        super().__init__("Mist", turns_active, is_breakable=False)
 
 class Safeguard(Screen):
     name = "Safeguard"
     message = "Your team became cloaked in a mystical veil!"
     def __init__(self, turns_active):
-        super().__init__("Safeguard", turns_active, breakable=False)
+        super().__init__("Safeguard", turns_active, is_breakable=False)
 
 class LuckyChant(Screen):
     name = "Lucky Chant"
     message = f"The {name} shielded your team from critical hits!"
     def __init__(self, turns_active):
-        super().__init__("Lucky Chant", turns_active, breakable=False)
+        super().__init__("Lucky Chant", turns_active, is_breakable=False)

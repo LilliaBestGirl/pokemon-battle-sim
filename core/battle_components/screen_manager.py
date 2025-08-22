@@ -1,4 +1,4 @@
-from core.trainer import Trainer
+from trainer.trainer import Trainer
 from mechanics.screens import Screen
 
 class ScreenManager:
@@ -33,3 +33,9 @@ class ScreenManager:
         for key, screen in self.screens:
             if screen.is_breakable:
                 del self.screeens[trainer][key]
+
+    def on_turn_end(self):
+        for trainer, screen in self.screens.items():
+            for key, screen in screen.items():
+                if screen.on_turn_end():
+                    del self.screens[trainer][key]

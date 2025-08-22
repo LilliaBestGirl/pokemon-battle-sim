@@ -1,6 +1,6 @@
 from __future__ import annotations
 from typing import TYPE_CHECKING
-from random import randint
+from random import randint, choice
 from moves.base import DamagingMove
 from core.damage import get_type_multiplier, does_move_hit
 from utils.rules import WEATHER_EFFECTS
@@ -112,9 +112,9 @@ class RechargeMove(DamagingMove):
             effect_overrides, makes_contact, bases)
 
     def execute(self, attacker, defender, battle, **kwargs):
-        super().execute(attacker, defender, battle, **kwargs)
+        success = super().execute(attacker, defender, battle, **kwargs)
 
-        attacker.battle_flags.needs_recharge = True
+        attacker.battle_flags.needs_recharge = success
 
 # * Dig, Fly, Phantom Force
 class TwoTurnMove(DamagingMove):
@@ -136,34 +136,20 @@ class TwoTurnMove(DamagingMove):
             effect_overrides, makes_contact, bases)
         
     def execute(self, attacker, defender, battle, **kwargs):
-        if not attacker.is_charging:
+        if not attacker.battle_flags.is_charging:
             attacker.battle_flags.is_charging = True
             attacker.battle_flags.semi_invulnerable = self.name
             attacker.battle_flags.locked_move = self
             attacker.battle_flags.cannot_switch = True
 
         else:
-            if attacker.semi_invulnerable:
+            if attacker.battle_flags.semi_invulnerable:
                 attacker.battle_flags.semi_invulnerable = None
                 attacker.battle_flags.is_charging = False
                 attacker.battle_flags.locked_move = None
                 attacker.battle_flags.cannot_switch = False
 
                 super().execute(attacker, defender, battle, **kwargs)
-
-# TODO: Move to unique moves
-# class SkyDrop(Move):
-#     def __init__(
-#             self, name, type, category, pp=0, priority=0, target="opponent",
-#             base_power=60, accuracy=100):
-#         super().__init__(
-#             name, type, category, pp, priority, target,
-#             base_power, accuracy)
-    
-#     def execute(self, attacker, defender, **kwargs):
-#         if defender.weight >= 200:
-#             print(f"{attacker.name} can't lift {defender.name}!")
-#             return
 
 class DrainingMove(DamagingMove):
     def __init__(
@@ -179,7 +165,7 @@ class DrainingMove(DamagingMove):
         self.drain_fraction = drain_fraction
 
     def apply_damage(self, attacker, defender, battle, **kwargs):
-        damage = super().apply_damage(attacker, defender, **kwargs)
+        damage = super().apply_damage(attacker, defender, battle, **kwargs)
 
         if damage > 0 and not attacker.battle_flags.timed_flags["heal_block"]["active"]:
             heal_amount = int(damage * self.drain_fraction)
@@ -248,6 +234,12 @@ class FlatDamageMove(DamagingMove):
         if attacker.battle_flags.destiny_bond:
             attacker.battle_flags.destiny_bond = False
 
+        if self.current_pp == 0:
+            print(f"{self.name} has no PP left!")
+            return
+
+        self.current_pp -= 1
+
         battle.turn_manager.last_move = self
         battle.turn_manager.last_used_move[attacker] = self
 
@@ -269,7 +261,7 @@ class LevelBasedDamageMove(DamagingMove):
         super().__init__(
             name, move_type, category, pp,
             priority, target, accuracy, base_power,
-            effect_overrides, makes_contact)
+            effect_overrides, makes_contact, bases)
         
         self.damage = damage # * Exact or varies
 
@@ -277,17 +269,23 @@ class LevelBasedDamageMove(DamagingMove):
         if attacker.battle_flags.destiny_bond:
             attacker.battle_flags.destiny_bond = False
 
+        if self.current_pp == 0:
+            print(f"{self.name} has no PP left!")
+            return
+
+        self.current_pp -= 1
+
         battle.turn_manager.last_move = self.__class__(**self._copy_init_args())
         attacker.battle_flags.last_used_move = self.__class__(**self._copy_init_args())
 
-        multiplier = get_type_multiplier(self, defender.types)
+        multiplier = get_type_multiplier(self, defender, battle)
 
         if does_move_hit(attacker, defender, self, battle):
             if multiplier == 0:
                 print(f"It doesn't affect {defender.name}...")
             else:
                 if self.damage == "exact":
-                    defender.take_damage(attacker.level)
+                    defender.take_damage(attacker.stats.level)
                 if self.damage == "varies":
                     damage = randint(
                         attacker.stats.level * 0.5,
@@ -311,9 +309,11 @@ class DelayedMove(DamagingMove):
         self.delay = delay
         
     def execute(self, attacker, defender, battle, **kwargs):
-        battle = kwargs.get("battle")
+        if attacker.battle_flags.destiny_bond:
+            attacker.battle_flags.destiny_bond = False
+
         target_trainer = battle.get_opposing_trainer(attacker)
-        battle.turn_manager.add_delayed_attack(target_trainer, self)
+        battle.turn_manager.add_delayed_attack(target_trainer, attacker, self)
 
     def resolve(self, attacker, defender, battle, **kwargs):
         print(f"{defender.name} took the {self.name}!")
@@ -335,10 +335,24 @@ class ForceSwitchDamagingMove(DamagingMove):
     def execute(self, attacker, defender, battle, **kwargs):
         trainer = battle.get_opposing_trainer(attacker)
 
-        super().execute(attacker, defender, battle, **kwargs)
+        success = super().execute(attacker, defender, battle, **kwargs)
 
-        if not defender.battle_flags.rooted:
-            trainer.switch_pokemon()
+        if not success:
+            return
+        
+        if defender.is_fainted():
+            return
+
+        dragged_pokemon = choice([p for i, p in enumerate(trainer.team) if i != trainer.active_index and not p.is_fainted()])
+        print(dragged_pokemon)
+
+        if not dragged_pokemon:
+            return
+
+        if not defender.battle_flags.ingrained:
+            print(f"{dragged_pokemon.name} was dragged out!")
+            trainer.switch_pokemon(dragged_pokemon)
+            battle.hazard_manager.on_switch_in(dragged_pokemon, trainer)
 
 class PivotMove(DamagingMove):
     def __init__(
@@ -361,7 +375,10 @@ class PivotMove(DamagingMove):
         
         trainer = battle.get_trainer_of(attacker)
         print(f"{attacker.name} went back to {trainer.name}!")
-        trainer.switch_pokemon()
+        incoming_pokemon = trainer.choose_switch()
+        trainer.switch_pokemon(incoming_pokemon)
+        battle.hazard_manager.on_switch_in(incoming_pokemon, trainer)
+
 
 class GroundingMove(DamagingMove):
     def __init__(
@@ -399,3 +416,39 @@ class TypeLosingMove(DamagingMove):
             attacker.types.remove(self.lose_type)
         else:
             print("But it failed!")
+
+class ExplodingMove(DamagingMove):
+    def __init__(
+            self, name, move_type, category, pp=0,
+            priority=0, target="opponent", accuracy=100,
+            base_power=0, effect_overrides=None,
+            makes_contact=False, bases=None):
+        super().__init__(
+            name, move_type, category, pp,
+            priority, target, accuracy, base_power,
+            effect_overrides, makes_contact, bases)
+        
+    def execute(self, attacker, defender, battle, **kwargs):
+        super().execute(attacker, defender, battle, **kwargs)
+
+        attacker.stats.current_hp = 0
+
+class FalseMove(DamagingMove):
+    def __init__(
+            self, name, move_type, category, pp=0,
+            priority=0, target="opponent", accuracy=100,
+            base_power=0, effect_overrides=None,
+            makes_contact=False, bases=None):
+        super().__init__(
+            name, move_type, category, pp,
+            priority, target, accuracy, base_power,
+            effect_overrides, makes_contact, bases)
+        
+    def apply_damage(self, attacker, defender, battle, **kwargs):
+        defender_current_hp = defender.stats.current_hp
+        damage =  super().apply_damage(attacker, defender, battle, **kwargs)
+
+        if damage >= defender_current_hp:
+            defender.stats.current_hp = 1
+
+        return damage

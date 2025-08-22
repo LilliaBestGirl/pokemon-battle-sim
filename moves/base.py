@@ -3,7 +3,7 @@ from typing import TYPE_CHECKING
 from core.damage import does_move_hit, calculate_damage
 from core.effects import apply_status
 from core.status import Burn
-from utils.rules import SECONDARY_EFFECTS
+# from utils.rules import SECONDARY_EFFECTS
 
 if TYPE_CHECKING:
     from core.pokemon import Pokemon
@@ -25,8 +25,11 @@ class Move:
     can_be_copied_by_mimic = True
     can_be_sketch_copied = True
     can_be_mirrored = True
+    can_be_encored = True
 
     mimicked = False
+    snatched = False
+    sealed = False
 
     def __init__(
             self, name, move_type, category,
@@ -36,10 +39,12 @@ class Move:
         self.move_type = move_type
         self.category = category
         self.accuracy = accuracy
-        self.pp = pp
         self.priority = priority
         self.target = target
         self.bases = bases or []
+
+        self.max_pp = pp
+        self.current_pp = pp
 
 class DamagingMove(Move):
     def __init__(
@@ -55,6 +60,12 @@ class DamagingMove(Move):
         self.effect_overrides = effect_overrides or []
         self.makes_contact = makes_contact
 
+    def get_type(self, battle: Battle):
+        return self.move_type
+    
+    def get_base_power(self, attacker: Pokemon, defender: Pokemon, battle: Battle):
+        return self.base_power
+
     def on_turn_start(self, user: Pokemon):
         pass
 
@@ -62,14 +73,21 @@ class DamagingMove(Move):
         if attacker.battle_flags.destiny_bond:
             attacker.battle_flags.destiny_bond = False
 
+        if self.current_pp == 0:
+            print(f"{self.name} has no PP left!")
+            return
+
+        self.current_pp -= 1
+
         battle.turn_manager.last_move = self.__class__(**self._copy_init_args())
         attacker.battle_flags.last_used_move = self.__class__(**self._copy_init_args())
 
         if does_move_hit(attacker, defender, self, battle):
             defender.battle_flags.hit_by = self.__class__(**self._copy_init_args())
+            defender.battle_flags.was_hit = True
             attacker.battle_flags.last_hit_move = self.__class__(**self._copy_init_args())
             
-            damage = self.apply_damage(attacker, defender, current_power=kwargs.get("calculated_power", None), battle=battle)
+            damage = self.apply_damage(attacker, defender, battle=battle)
             
             if damage == 0:
                 return False
@@ -88,6 +106,8 @@ class DamagingMove(Move):
             defender.battle_flags.shell_trap_triggered = True
             battle.turn_manager.action_manager.move_to_front(defender)
 
+        from utils.rules import SECONDARY_EFFECTS
+        
         secondary_effects = SECONDARY_EFFECTS.get(self.name, None)
         if secondary_effects:
             self.apply_secondary_effects(attacker, defender, secondary_effects, has_sheer_force=attacker.ability == "Sheer Force")
@@ -95,8 +115,11 @@ class DamagingMove(Move):
         return True
 
     def apply_damage(self, attacker: Pokemon, defender: Pokemon, battle: Battle, **kwargs):
-        power = kwargs.get("current_power") or self.base_power
-        damage, modifier, is_crit = calculate_damage(attacker, defender, self, battle, base_power_override=power)
+        if self.is_defender_protected(attacker, defender, self):
+            print(f"{defender.name} protected itself!")
+            return False
+
+        damage, modifier, is_crit = calculate_damage(attacker, defender, self, battle)
 
         if modifier == 0:
             print(f"It doesn't affect {defender.name}...")
@@ -105,7 +128,7 @@ class DamagingMove(Move):
         elif modifier < 1:
             print("It's not very effective...")
 
-        if is_crit:
+        if modifier > 0 and is_crit:
             print("A critical hit!")
 
         if defender.battle_flags.substitute and attacker.ability != "Infiltrator":
@@ -115,21 +138,67 @@ class DamagingMove(Move):
                 defender.battle_flags.substitute = None
             else:
                 print(f"{defender.name}'s substitute took {damage} damage!")
+        elif self.check_defender_survival(defender, damage):
+            defender.battle_flags.damage_taken += damage
+            defender.stats.current_hp = 1
         else:
             defender.battle_flags.damage_taken = damage
             defender.take_damage(damage)
 
-        if defender.battle_flags.timed_flags["bide"]["active"]:
-            defender.battle_flags.damage_stored += damage
-
         return damage
+    
+    def check_defender_survival(self, defender: Pokemon, damage_dealt):
+        if damage_dealt >= defender.stats.current_hp:
+            if defender.battle_flags.enduring:
+                print(f"{defender.name} endured the hit!")
+                return True
+            
+            elif defender.ability == "Sturdy" and defender.stats.current_hp == defender.stats.max_hp:
+                print(f"{defender.name} hung on with Sturdy!")
+                return True
+
+            elif defender.held_item == "Focus Sash" and defender.stats.current_hp == defender.stats.max_hp:
+                print(f"{defender.name} hung on using their Focus Sash!")
+                defender.held_item = None
+                return True
+            
+        return False
+    
+    def is_defender_protected(self, attacker: Pokemon, defender: Pokemon, move):
+        if not defender.battle_flags.protected:
+            return False
+
+        if "bypasses_protect" in move.effect_overrides or attacker.ability == "Unseen Fist":
+            return False
+            
+        from utils.rules import PROTECTION_RULES
+        from utils.registries import PROTECTION_CONDITIONS, PROTECTION_EXTRA_EFFECTS
+
+        active_protect_move = defender.battle_flags.active_protect_move
+        rule = PROTECTION_RULES[active_protect_move.name]
+
+        if rule:
+            blocked = PROTECTION_CONDITIONS[rule["condition"]](attacker, defender, active_protect_move)
+
+            if blocked:
+                if PROTECTION_EXTRA_EFFECTS[rule["extra_effect"]]:
+                    PROTECTION_EXTRA_EFFECTS[rule["extra_effect"]](attacker, defender, active_protect_move)
+                
+                return True
+            
+        return False
+
+    def apply_secondary_effects(self, user, target, effect, has_sheer_force):
+        if has_sheer_force and not effect.kwargs.get("bypass_sheer_force", False):
+            return
+        effect.apply(user, target)
     
     def _copy_init_args(self):
         return {
             "name": self.name,
             "move_type": self.move_type,
             "category": self.category,
-            "pp": self.pp,
+            "pp": self.max_pp,
             "priority": self.priority,
             "target": self.target,
             "accuracy": self.accuracy,
@@ -139,11 +208,6 @@ class DamagingMove(Move):
             "bases": self.bases
         }
     
-    def apply_secondary_effects(self, user, target, effect, has_sheer_force):
-        if has_sheer_force and not effect.kwargs.get("bypass_sheer_force", False):
-            return
-        effect.apply(user, target)
-
     def copy_move(self):
         return Move(**self._copy_init_args(), pp=5)
 
@@ -176,12 +240,18 @@ class NonDamagingMove(Move):
             print(f"{defender.name}'s substitute blocked {self.name}!")
             return
         
+        if self.current_pp == 0:
+            print(f"{self.name} has no PP left!")
+            return
+
+        self.current_pp -= 1
+        
     def _copy_init_args(self):
         return {
             "name": self.name,
             "move_type": self.move_type,
             "category": self.category,
-            "pp": self.pp,
+            "pp": self.max_pp,
             "priority": self.priority,
             "target": self.target,
             "accuracy": self.accuracy,
@@ -191,24 +261,6 @@ class NonDamagingMove(Move):
     
     def copy_move(self):
         return Move(**self._copy_init_args(), pp=5)
-        
-class DynamicPowerMove(DamagingMove):
-    def __init__(
-            self, name, move_type, category, pp=0,
-            priority=0, target="opponent", accuracy=100,
-            base_power=0, effect_overrides=None,
-            makes_contact=False, bases=None):
-        super().__init__(
-            name, move_type, category, pp,
-            priority, target, accuracy, base_power,
-            effect_overrides, makes_contact, bases)
 
-    def calculate_base_power(self, attacker, defender, battle):
-        raise NotImplementedError("Function must be implemented by its subclasses")
-    
-    def execute(self, attacker, defender, battle, **kwargs):
-        calculated_power = self.calculate_base_power(attacker, defender, battle)
-        super().execute(attacker, defender, battle, calculated_power=calculated_power)
-
-    def copy_move(self):
-        return Move(**self._copy_init_args(), pp=5)
+    def __str__(self):
+        return f"{self.name}, Accuracy: {self.accuracy}"

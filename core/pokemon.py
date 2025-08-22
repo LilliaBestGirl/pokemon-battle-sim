@@ -65,7 +65,7 @@ class Pokemon:
                 makes_contact=True,
                 recoil_fraction=0.25
             )
-
+                
         if self.battle_flags.locked_move:
             locked_move = self.battle_flags.locked_move if self.battle_flags.can_use_move(self.battle_flags.locked_move) else None
             if locked_move:
@@ -76,7 +76,6 @@ class Pokemon:
                 return struggle
         
         move_pool = [move for move in self.moves if self.battle_flags.can_use_move(move)]
-        print([move.name for move in move_pool])
 
         if not move_pool:
             chosen_move = struggle
@@ -88,9 +87,19 @@ class Pokemon:
 
         return chosen_move
     
+    def force_move(self, move_copy):
+        for move in self.moves:
+            if move.name == move_copy.name:
+                return move
+        return None
+    
     def take_damage(self, amount):
         self.stats.current_hp = max(0, self.stats.current_hp - amount)
         print(f"{self.name} took {amount} damage! (HP: {self.stats.current_hp}/{self.stats.max_hp})")
+
+        if self.battle_flags.bide:
+            self.battle_flags.damage_stored += amount
+            print(f"Current stored damage: {self.battle_flags.damage_stored}")
 
     def can_move(self):
         if not self.battle_flags.can_act():

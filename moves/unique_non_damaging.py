@@ -2,7 +2,6 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 from math import floor
 from random import choice
-from copy import copy
 from moves.base import NonDamagingMove
 from moves.utility import StatChangingMove, HealingMove
 from core.status import Sleep
@@ -24,6 +23,7 @@ class Geomancy(StatChangingMove):
             effect_overrides, bases, stats)
         
     def execute(self, attacker: Pokemon, defender: Pokemon, battle, **kwargs):
+        super().execute(attacker, defender, battle, **kwargs)
         # TODO: add item check for Power Herb
         if not attacker.is_charging:
             attacker.battle_flags.is_charging = True
@@ -47,12 +47,40 @@ class Yawn(NonDamagingMove):
             effect_overrides, bases)
         
     def execute(self, attacker: Pokemon, defender: Pokemon, battle, **kwargs):
+        super().execute(attacker, defender, battle, **kwargs)
         if defender.status is None:
-            defender.battle_flags["drowsy"]["active"] = True
-            defender.battle_flags["drowsy"]["counter"] = 2
+            defender.battle_flags.drowsy = True
+            defender.battle_flags.drowsy_counter = 2
             print(f"{defender.name} became drowsy!")
         else:
             print("But it failed!")
+
+class Encore(NonDamagingMove):
+    def __init__(
+            self, name, move_type, category, pp,
+            priority=0, target="opponent", accuracy=100,
+            effect_overrides=None, bases=None):
+        super().__init__(
+            name, move_type, category, pp,
+            priority, target, accuracy,
+            effect_overrides, bases)
+    
+    def execute(self, attacker: Pokemon, defender: Pokemon, battle, **kwargs):
+        super().execute(attacker, defender, battle, **kwargs)
+        move = defender.battle_flags.last_used_move
+
+        if not move.can_be_encored:
+            print("But it failed!")
+            return
+        
+        if defender.battle_flags.timed_flags["encored"]["active"]:
+            print("But it failed!")
+            return
+        
+        defender.battle_flags.timed_flags["encored"]["active"] = True
+        defender.battle_flags.timed_flags["encored"]["counter"] = 4
+        defender.battle_flags.locked_move = move
+        print(f"{defender.name} received an encore!")
 
 class TopsyTurvy(NonDamagingMove):
     def __init__(
@@ -257,10 +285,7 @@ class Disable(NonDamagingMove):
             return
 
         if does_move_hit(attacker, defender, self, battle):
-            defender.battle_flags.disabled_moves.append({
-                "move": defender_last_used_move,
-                "counter": 4
-            })
+            defender.battle_flags.disable_move(defender_last_used_move)
 
             print(f"{defender.name}'s {defender_last_used_move.name} was disabled!")
         else:
@@ -441,6 +466,72 @@ class Transform(NonDamagingMove):
             print(f"{attacker.name} transformed into {defender.name}!")
         else:
             print("But it failed!")
+
+class Imprison(NonDamagingMove):
+    def __init__(
+            self, name, move_type, category, pp,
+            priority=0, target="opponent", accuracy=100,
+            effect_overrides=None, bases=None):
+        super().__init__(
+            name, move_type, category, pp,
+            priority, target, accuracy,
+            effect_overrides, bases)
+        
+    def execute(self, attacker, defender, battle, **kwargs):
+        super().execute(attacker, defender, battle, **kwargs)
+
+        if attacker.battle_flags.imprison:
+            print("But it failed!")
+            return
+        
+        attacker.battle_flags.imprison = True
+        
+        opposing_trainer = battle.get_opposing_trainer(attacker)
+        opposing_active_pokemon = opposing_trainer.active_pokemon
+        
+        for move in attacker.moves:
+            for opponent_move in opposing_active_pokemon.moves:
+                if move.name == opponent_move.name:
+                    opponent_move.sealed = True
+        
+        print(f"{attacker.name} sealed its moves!")
+
+class Torment(NonDamagingMove):
+    def __init__(
+            self, name, move_type, category, pp,
+            priority=0, target="opponent", accuracy=100,
+            effect_overrides=None, bases=None):
+        super().__init__(
+            name, move_type, category, pp,
+            priority, target, accuracy,
+            effect_overrides, bases)
+        
+    def execute(self, attacker: Pokemon, defender: Pokemon, battle, **kwargs):
+        super().execute(attacker, defender, battle, **kwargs)
+
+        defender.battle_flags.tormented = True
+        print(f"{defender.name} was subjected to torment!")
+
+class Aromatherapy(NonDamagingMove):
+    def __init__(
+            self, name, move_type, category, pp,
+            priority=0, target="opponent", accuracy=100,
+            effect_overrides=None, bases=None):
+        super().__init__(
+            name, move_type, category, pp,
+            priority, target, accuracy,
+            effect_overrides, bases)
+        
+    def execute(self, attacker: Pokemon, defender: Pokemon, battle, **kwargs):
+        super().execute(attacker, defender, battle, **kwargs)
+
+        trainer = battle.get_trainer_of(attacker)
+
+        for pokemon in trainer.team:
+            if pokemon.status.status:
+                pokemon.status.status = None
+        
+        print(f"{trainer.name}'s team was cured of all status effects!")
 
 class Metronome(NonDamagingMove):
     def __init__(

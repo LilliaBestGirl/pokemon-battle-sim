@@ -1,4 +1,5 @@
 from math import ceil
+from random import random, choice
 from moves.base import NonDamagingMove
 from core.damage import does_move_hit
 from core.effects import apply_status, boost_or_drop_stat
@@ -13,13 +14,33 @@ class ProtectionMove(NonDamagingMove):
     
     def __init__(
             self, name, move_type, category, pp,
-            priority=0, target="opponent",
-            accuracy=100, effect_overrides=None,
-            bases=None):
+            priority, target="opponent", accuracy=100,
+            effect_overrides=None, bases=None):
         super().__init__(
             name, move_type, category, pp,
             priority, target, accuracy,
             effect_overrides, bases)
+        
+    def success(self, attacker):
+        protect_counter = attacker.battle_flags.protect_counter
+        success_chance = 1 / (2 ** protect_counter)
+
+        success_chance = max(success_chance, 1/128)
+
+        if random() >= success_chance:
+            return False
+        
+        return True
+        
+    def execute(self, attacker, defender, battle, **kwargs):
+        super().execute(attacker, defender, battle, **kwargs)
+
+        if self.success(attacker):
+            attacker.battle_flags.protected = True
+            attacker.battle_flags.active_protect_move = self
+            attacker.battle_flags.protect_counter += 1
+        else:
+            print("But it failed!")
 
 # * Toxic, Thunder Wave, Will-O-Wisp, etc.
 class StatusApplyingMove(NonDamagingMove):
@@ -239,7 +260,7 @@ class WeatherHealingMove(NonDamagingMove):
         else:
             print("But it failed!")
 
-# * Taunt, Encore, Heal Block
+# * Taunt, Heal Block
 class TimedFlagMove(NonDamagingMove):
     def __init__(
             self, name, move_type, category, pp,
@@ -257,7 +278,6 @@ class TimedFlagMove(NonDamagingMove):
     def execute(self, attacker, defender, battle, **kwargs):
         super().execute(attacker, defender, battle, **kwargs)
         """
-            * This class covers Taunt, Encore, and Heal Block
             * These moves are applied similarly, setting the active and counter of the corresponding flag
             * If the flag is already active, the move fails
             * Other timed flags work differently, and will be implemented in their own classes
@@ -272,7 +292,7 @@ class ForceSwitchStatusMove(NonDamagingMove):
     can_be_copycat_called = False
     def __init__(
             self, name, move_type, category, pp,
-            priority=0, target="opponent", accuracy=100,
+            priority=-6, target="opponent", accuracy=100,
             bases=None, effect_overrides=None):
         super().__init__(
             name, move_type, category, pp,
@@ -282,9 +302,16 @@ class ForceSwitchStatusMove(NonDamagingMove):
     def execute(self, attacker, defender, battle, **kwargs):
         super().execute(attacker, defender, battle, **kwargs)
         trainer = battle.get_opposing_trainer(attacker)
+        dragged_pokemon = choice([p for i, p in enumerate(trainer.team) if i != trainer.active_index and not p.is_fainted()])
 
-        if not defender.battle_flags.rooted:
-            trainer.switch_pokemon()
+        if not dragged_pokemon:
+            print("But it failed!")
+            return
+
+        if not defender.battle_flags.ingrained:
+            print(f"{dragged_pokemon.name} was dragged out!")
+            trainer.switch_pokemon(dragged_pokemon)
+            battle.hazard_manager.on_switch_in(dragged_pokemon, trainer)
 
 class TypeChangingMove(NonDamagingMove):
     def __init__(

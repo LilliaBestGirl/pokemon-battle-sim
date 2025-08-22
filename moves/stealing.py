@@ -79,7 +79,7 @@ class MeFirst(NonDamagingMove):
         super().execute(attacker, defender, battle, **kwargs)
 
         target_action = next(
-            (a for a in battle.turn_manager.action_manager.actions if a.actor == defender),
+            (a for a in battle.turn_manager.action_manager.actions if a.pokemon == defender),
             None)
         
         target_move = target_action.move
@@ -88,8 +88,18 @@ class MeFirst(NonDamagingMove):
             print("But it failed!")
             return
         
-        if defender.battle_flags.recharging:
+        if defender.battle_flags.is_charging:
             target_move = defender.battle_flags.last_used_move
 
-        boosted_power = int(target_move.base_power * 1.5)
-        target_move.execute(attacker, defender, battle, calculated_power=boosted_power)
+        original_getter = target_move.get_base_power
+
+        def boosted_get_base_power(user, target, battle_):
+            return int(original_getter(user, target, battle_) * 1.5)
+
+        target_move.get_base_power = boosted_get_base_power
+
+        print(f"{attacker.name} used {target_move.name}!")
+
+        target_move.execute(attacker, defender, battle)
+
+        target_move.get_base_power = original_getter

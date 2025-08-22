@@ -1,11 +1,10 @@
-import random
 from core.pokemon import Pokemon
 from moves.base import Move
 from core.status import Paralysis
-from core.trainer import Trainer
+from trainer.trainer import Trainer
 from battle import Battle
 from core.secondary_effect import SecondaryEffect
-from core.effects import paralyze_target, boost_or_drop_stat
+from core.effects import boost_or_drop_stat
 
 tackle = Move("Tackle", "Normal", "Physical", 40, 100, 0, makes_contact=True)
 ember = Move("Ember", "Fire", "Special", 40, 100, 0)

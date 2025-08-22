@@ -1,29 +1,26 @@
 from __future__ import annotations
 from typing import TYPE_CHECKING
 from random import choice
-from enum import Enum, auto
+from utils.enums_data import ActionType
 
 if TYPE_CHECKING:
     from core.pokemon import Pokemon
     from moves.base import Move
 
-class ActionType(Enum):
-    MOVE = auto()
-    SWITCH = auto()
-    TERA = auto()
-    # NOTE: Add mega evolution, Z-move, Dynamax, and possibly item
-
 class Action:
     def __init__(
-            self, priority, speed, pokemon,
-            move=None, action_type="move",
-            target=None):
-        self.priority: int= priority
+            self, priority, speed, pokemon, trainer,
+            move=None, new_pokemon=None, action_type=ActionType.MOVE,
+            target_trainer=None, target_slot=0):
+        self.priority: int = priority
         self.speed: int = speed
-        self.actor: Pokemon = pokemon
-        self.move: Move = move
+        self.pokemon: Pokemon = pokemon
+        self.trainer = trainer
+        self.move: Move | None = move
+        self.new_pokemon: Pokemon | None = new_pokemon
         self.action_type: ActionType = action_type
-        self.target: Pokemon = target
+        self.target_slot: int = target_slot
+        self.target_trainer = target_trainer
 
     def __lt__(self, other):
         if self.action_type == ActionType.SWITCH and other.action_type != ActionType.SWITCH:
@@ -71,7 +68,7 @@ class ActionManager:
     
     def sort_actions(self, trick_room):
         for action in self.actions:
-            action.speed = action.actor.stats.get_modified_stat(action.actor.stats.speed, "spd")
+            action.speed = action.pokemon.stats.get_modified_stat(action.pokemon.stats.speed, "spd")
 
         if trick_room:
             self.actions.sort(key=lambda x: (-x.priority, x.speed))
@@ -80,12 +77,12 @@ class ActionManager:
 
     def move_to_front(self, pokemon):
         for i, action in enumerate(self.actions):
-            if action.actor == pokemon:
+            if action.pokemon == pokemon:
                 self.forced_next_action = self.actions.pop(i)
                 break
 
     def move_to_back(self, pokemon):
         for i, action in enumerate(self.actions):
-            if action.actor == pokemon:
+            if action.pokemon == pokemon:
                 self.forced_last_action = self.actions.pop(i)
                 break

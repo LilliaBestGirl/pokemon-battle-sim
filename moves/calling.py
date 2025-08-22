@@ -56,8 +56,10 @@ class Copycat(NonDamagingMove):
         
     def execute(self, attacker, defender, battle, **kwargs):
         last_move: Move = battle.turn_manager.last_move
+        super().execute(attacker, defender, battle, **kwargs)
 
-        if last_move is not None and last_move.can_be_copycat_called:
+        if last_move and last_move.can_be_copycat_called:
+            print(f"{attacker.name} used {last_move.name}!")
             last_move.execute(attacker, defender, battle, **kwargs)
         else:
             print("But it failed!")
@@ -78,9 +80,11 @@ class MirrorMove(NonDamagingMove):
             effect_overrides, bases)
         
     def execute(self, attacker, defender, battle, **kwargs):
-        last_move: Move = battle.turn_manager.last_move
+        last_move: Move = defender.battle_flags.last_used_move
+        super().execute(attacker, defender, battle, **kwargs)
 
-        if last_move is not None:
+        if last_move and last_move.can_be_mirrored:
+            print(f"{attacker.name} used {last_move.name}!")
             last_move.execute(attacker, defender, battle, **kwargs)
         else:
             print("But it failed!")
@@ -101,6 +105,7 @@ class Assist(NonDamagingMove):
             effect_overrides, bases)
         
     def execute(self, attacker, defender, battle, **kwargs):
+        super().execute(attacker, defender, battle, **kwargs)
         trainer = battle.get_trainer_of(attacker)
         move_pool = [
             move
@@ -134,6 +139,7 @@ class Mimic(NonDamagingMove):
             effect_overrides, bases)
         
     def execute(self, attacker, defender, battle, **kwargs):
+        super().execute(attacker, defender, battle, **kwargs)
         defender_last_move: Move = defender.battle_flags.last_used_move
         if not defender_last_move:
             print("But it failed!")
@@ -158,9 +164,32 @@ class Sketch(NonDamagingMove):
             effect_overrides, bases)
         
     def execute(self, attacker, defender, battle, **kwargs):
+        super().execute(attacker, defender, battle, **kwargs)
         defender_last_move: Move = defender.last_used_move
         if defender_last_move is None:
             print("But it failed!")
             return
         
         attacker.moves[attacker.moves.index(self)] = defender_last_move
+
+class NaturePower(NonDamagingMove):
+    def __init__(
+            self, name, move_type, category, pp,
+            priority=0, target="opponent", accuracy=100,
+            effect_overrides=None, bases=None):
+        super().__init__(
+            name, move_type, category, pp,
+            priority, target, accuracy,
+            effect_overrides, bases)
+        
+    def execute(self, attacker, defender, battle, **kwargs):
+        super().execute(attacker, defender, battle, **kwargs)
+        from utils.rules import NATURE_POWER_MOVES
+        
+        current_environment = battle.get_current_environment()
+
+        for environment, move in NATURE_POWER_MOVES.items():
+            if current_environment in environment:
+                print(f"{attacker.name} used {move.name}!")
+                move.execute(attacker, defender, battle, **kwargs)
+                return

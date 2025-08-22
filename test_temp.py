@@ -53,3 +53,21 @@ silvally = Pokemon(
     nature="Jolly",
     held_item=None
 )
+
+charizard = Pokemon(
+    name="Charizard",
+    types=["Fire", "Flying"],
+    gender="Male",
+    ability=None, # * For now
+    moves=[],
+    base_stats= {
+        "hp": 78,
+        "atk": 84,
+        "def": 78,
+        "spatk": 109,
+        "spdef": 85,
+        "spd": 100
+    },
+    nature="Timid",
+    held_item=None
+)

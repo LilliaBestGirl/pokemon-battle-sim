@@ -52,12 +52,13 @@ class StatusComponent:
         print(f"{self.owner.name} snapped out of confusion!")
     
     def can_act(self):
-        self.check_confusion()
+        if self.owner.battle_flags.timed_flags["confused"]["active"]:
+            self.check_confusion()
         
-        if self.status and not self.status.on_turn_start(self):
+        if self.status and not self.status.on_turn_start(self.owner):
             return False
         
-        if self.battle_flags.flinched:
+        if self.owner.battle_flags.flinched:
             print(f"{self.owner.name} flinched and couldn't move!")
             self.battle_flags.flinched = False
             return False
@@ -78,21 +79,20 @@ class StatusComponent:
 
             damage = int(base * modifier)
 
-            print(f"{self.name} hurt itself in confusion!")
+            print(f"{self.owner.name} hurt itself in confusion!")
             self.take_damage(damage)
-            self.owner.battle_flags.timed_flags["confused"]["counter"] -= 1
             return False
         else:
-            self.owner.battle_flags.timed_flags["confused"]["counter"] -= 1
             return True
 
     def handle_leech_seed(self):
         damage = self.owner.stats.max_hp // 8
         opposing_trainer = self.owner.battle.get_opposing_trainer(self.owner)
+        opposing_pokemon = opposing_trainer.active_pokemon
 
         self.owner.take_damage(damage)
-        print(f"{self.owner.name}'s strength was sapped by Seed!")
-        opposing_trainer.active_pokemon.stats.current_hp = min(opposing_trainer.active_pokemon.stats.current_hp + damage, opposing_trainer.active_pokemon.stats.max_hp)
+        print(f"{self.owner.name}'s strength was sapped by Leech Seed!")
+        opposing_pokemon.stats.current_hp = min(opposing_trainer.active_pokemon.stats.current_hp + damage, opposing_trainer.active_pokemon.stats.max_hp)
 
-        if self.owner.battle_flags.timed_flags["bide"]["active"]:
+        if self.owner.battle_flags.bide:
             self.owner.battle_flags.damage_stored += damage
