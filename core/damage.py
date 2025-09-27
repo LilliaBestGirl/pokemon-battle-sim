@@ -4,7 +4,6 @@ from random import random, uniform, randint
 from battle_effects.hit_check import HitCheck
 from battle_effects.weather_check import WeatherCheck
 from utils.data import TYPE_EFFECTIVENESS
-# from utils.rules import WEATHER_EFFECTS, TERRAIN_EFFECTS, STAT_OVERRIDES
 
 if TYPE_CHECKING:
     from core.pokemon import Pokemon
@@ -14,58 +13,20 @@ if TYPE_CHECKING:
 hit_check = HitCheck()
 weather_check = WeatherCheck()
 
-def get_type_multiplier(move: DamagingMove, defender: Pokemon, battle: Battle):
+def get_type_multiplier(attacker: Pokemon, defender: Pokemon, move: DamagingMove, battle: Battle):
+    from utils.type_chart_helpers import TYPE_CHART_HELPERS
+
     defender_types = defender.types
+    move_type = move.get_type(attacker, defender, battle)
 
-    if "freeze_dry_override" in getattr(move, "effect_overrides", []):
-        multiplier = 1.0
-        for dtype in defender_types:
-            if dtype == "Water":
-                multiplier *= 2.0
-            else:
-                multiplier *= TYPE_EFFECTIVENESS.get(move.get_type(battle), {}).get(dtype, 1.0)
-        return multiplier
-    
-    if move.move_type == "Ground":
-        if "ignore_flying" in getattr(move, "effect_overrides", []):
-            if "Flying" in defender.types and not defender.is_grounded():
-                return 1.0
-            else:
-                multiplier = 1.0
-                for dtype in defender_types:
-                    if dtype == "Flying":
-                        multiplier *= 1.0
-                    else:
-                        multiplier *= TYPE_EFFECTIVENESS.get("Ground", {}).get(dtype, 1.0)
-                return multiplier
-
-        elif defender.is_grounded():
-            multiplier = 1.0
-            for dtype in defender_types:
-                if dtype == "Flying":
-                    multiplier *= 1.0
-                else:
-                    multiplier *= TYPE_EFFECTIVENESS.get("Ground", {}).get(dtype, 1.0)
-            return multiplier
-    
-    if "flying_type_secondary" in getattr(move, "effect_overrides", []):
-        combined_multiplier = 1.0
-        secondary_type = "Flying"
-
-        if not secondary_type:
-            return 1.0
-
-        for dtype in defender_types:
-            m1 = TYPE_EFFECTIVENESS.get(move.get_type(battle), {}).get(dtype, 1.0)
-            m2 = TYPE_EFFECTIVENESS.get(secondary_type, {}).get(dtype, 1.0)
-            
-            combined_multiplier *= m1 * m2
-
-        return combined_multiplier
+    for func in TYPE_CHART_HELPERS:
+        result = func(attacker, defender, move, battle)
+        if result is not None:
+            return result
 
     multiplier = 1.0
     for dtype in defender_types:
-        effectiveness = TYPE_EFFECTIVENESS.get(move.get_type(battle), {}).get(dtype, 1.0)
+        effectiveness = TYPE_EFFECTIVENESS.get(move_type, {}).get(dtype, 1.0)
         multiplier *= effectiveness
     return multiplier
 
@@ -120,9 +81,12 @@ def determine_stats_to_use(attacker: Pokemon, defender: Pokemon, move: DamagingM
             attacker.stats.attack, "atk", ignore_debuffs=ignore_debuffs
             )
         
-        defense_stat = defender.stats.get_modified_stat(
-            defender.stats.defense, "def", ignore_buffs=ignore_buffs
-            )
+        if ignore_buffs:
+            defense_stat = defender.stats.defense
+        else:
+            defense_stat = defender.stats.get_modified_stat(
+                defender.stats.defense, "def", ignore_buffs=ignore_buffs
+                )
         
         return attack_stat, defense_stat
 
@@ -177,7 +141,7 @@ def does_move_hit(attacker: Pokemon, defender: Pokemon, move: DamagingMove, batt
     if hit_check.check_always_hits(attacker, defender, move):
         return True
     
-    if defender.battle_flags.timed_flags["telekinesis"]["active"]:
+    if defender.battle_flags.timed_flags["telekinesis"]["active"] or defender.battle_flags.timed_flags["sure_shot"]["active"]:
         return True
     
     base_accuracy = weather_check.modify_accuracy(attacker, defender, move, weather)
@@ -187,7 +151,7 @@ def does_move_hit(attacker: Pokemon, defender: Pokemon, move: DamagingMove, batt
 
     if "ignore_accuracy" in getattr(move, "effect_overrides", []):
         acc_stage = 0
-    if "ignore_evasion" in getattr(move, "effect_overrides", []):
+    if eva_stage > 0 and ("ignore_evasion_buffs" in getattr(move, "effect_overrides", []) or defender.battle_flags.has_effect("identified")):
         eva_stage = 0
 
     acc_mod = stage_to_multiplier(acc_stage)
@@ -196,7 +160,24 @@ def does_move_hit(attacker: Pokemon, defender: Pokemon, move: DamagingMove, batt
     final_accuracy = min(max(effective_accuracy * (acc_mod / eva_mod), 1), 100)
     return uniform(0, 100) <= final_accuracy
 
+def get_effective_base_power(attacker: Pokemon, defender: Pokemon, move: DamagingMove, battle: Battle):
+    from utils.rules import TERRAIN_EFFECTS
+
+    power = move.get_base_power(attacker, defender, battle)
+
+    if TERRAIN_EFFECTS.get("boosted_moves", None) and move.name in TERRAIN_EFFECTS["boosted_moves"]:
+        power *= 2
+        print("Power is doubled")
+
+    if move.secondary_effects and attacker.ability == "Sheer Force":
+        power *= 1.3
+        print("Sheer Force boosted power")
+
+    return power
+
 def calculate_damage(attacker: Pokemon, defender: Pokemon, move: DamagingMove, battle: Battle, **kwargs):
+    from utils.rules import MINIMIZE_BOOSTED_MOVES
+
     weather = getattr(battle.weather_manager.weather, "name", None)
     terrain = getattr(battle.terrain_manager.terrain, "name", None)
     screens = battle.screen_manager.screens[battle.get_trainer_of(attacker)]
@@ -212,17 +193,25 @@ def calculate_damage(attacker: Pokemon, defender: Pokemon, move: DamagingMove, b
     
     A, D = determine_stats_to_use(attacker, defender, move, is_crit)
 
-    power = move.get_base_power(attacker, defender, battle) # TODO: Eventually, check if attacker has Sheer Force
+    power = get_effective_base_power(attacker, defender, move, battle)
 
-    modifier = get_type_multiplier(move, defender, battle)
-    stab_multiplier = 1.5 if move.get_type(battle) in attacker.types else 1.0
-    weather_multiplier = weather_check.get_weather_multiplier(move.get_type(battle), weather)
-    terrain_multiplier = get_terrain_multiplier(move.get_type(battle), terrain)
+    move_type = move.get_type(attacker, defender, battle)
+
+    modifier = get_type_multiplier(attacker, defender, move, battle)
+    stab_multiplier = 1.5 if move_type in attacker.types else 1.0
+    weather_multiplier = weather_check.get_weather_multiplier(move.name, move_type, weather)
+    terrain_multiplier = get_terrain_multiplier(move_type, terrain)
     crit_multiplier = 1.5 if is_crit else 1.0
     damage_roll = randint(85, 100) / 100
 
+    glaive_rush_boost = 2.0 if defender.battle_flags.has_effect("glaive_rush") else 1.0
+
     # TODO: Add more variables once implemented (ex. weather boosts)
-    damage = (((2 * attacker.stats.level / 5 + 2) * power * A / D) / 50 + 2) * modifier * weather_multiplier * terrain_multiplier * stab_multiplier * crit_multiplier * damage_roll
+    damage = (((2 * attacker.stats.level / 5 + 2) * power * A / D) / 50 + 2) * modifier * weather_multiplier * terrain_multiplier * stab_multiplier * crit_multiplier * damage_roll * glaive_rush_boost
+
+    # NOTE: Not sure if the Minimize double damage happens before or after screen reductions
+    if defender.battle_flags.has_effect("minimize") and move.name in MINIMIZE_BOOSTED_MOVES:
+        damage *= 2
 
     if "Aurora Veil" in screens:
         damage *= 0.5

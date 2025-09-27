@@ -66,7 +66,13 @@ class TurnManager:
                 defender = action.target_trainer.active_pokemon
                 move = action.move
 
+                if attacker.battle_flags.has_effect("infatuated"):
+                    if attacker.battle_flags.effects["infatuated"]["source"] != defender:
+                        attacker.battle_flags.remove_effect("infatuated")
+                        print(f"{attacker.name} is no longer infatuated!")
+
                 if not attacker.can_move():
+                    move.reset(attacker)
                     continue
 
                 if attacker.is_fainted():
@@ -92,6 +98,9 @@ class TurnManager:
                     if disabled_move["move"] == move.name:
                         print(f"{attacker.name} couldn't use {move.name}!")
                         return
+                    
+                if attacker.battle_flags.effects.get("fury_cutter", None) and move.name != "Fury Cutter":
+                    attacker.battle_flags.remove_effect("fury_cutter")
                 
                 print(f"{attacker.name} used {move.name}!")
                 move.execute(attacker, defender, battle)
@@ -106,6 +115,7 @@ class TurnManager:
         
         for trainer in [self.trainer1, self.trainer2]:
             if trainer.active_pokemon.is_fainted():
+                trainer.faint_count += 1
                 print(f"{trainer.active_pokemon.name} fainted!")
                 incoming_pokemon = trainer.choose_switch()
 
@@ -168,6 +178,7 @@ class TurnManager:
     def set_room(self, room):
         self.rooms[room]["active"] = True
         self.rooms[room]["counter"] = 5
+        print(f"{room.replace('_', ' ').title()} is active!")
 
     def add_delayed_attack(self, target_trainer: Trainer, attacker: Pokemon, move: DelayedMove):
         if self.delayed_attacks[target_trainer] is None:

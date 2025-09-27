@@ -1,9 +1,16 @@
 from copy import deepcopy
-from core.status import Paralysis, Sleep, Freeze, Burn, Poison
-from core.effects import apply_status, boost_or_drop_stat, cause_flinch
+from core.status import Paralysis, Sleep
+from core.effects import apply_status, boost_or_drop_stat, cause_flinch, confuse_target, plant_seed, set_entry_hazard
 from core.secondary_effect import SecondaryEffect
 from moves.base import DamagingMove
-from factories.secondary_effects_factory import create_secondary_effect
+
+from moves.damaging import *
+from moves.utility import *
+from moves.dynamic_power import (UserHPBasedMove, TargetHPBasedMove, StatChangeScalingMove,
+                                 UserLowHPMove)
+from moves.multistrike import RandomMultistrikeMove, FixedMultistrikeMove, SequentialMultistrikeMove
+from moves.stealing import ItemSwapMove
+from moves.healing import (HealingMove, WeatherHealingMove)
 
 from utils.enums_data import Environment
 
@@ -20,6 +27,7 @@ WEATHER_EFFECTS = {
         "instantly_charged_moves": ["Solar Beam", "Solar Blade"],
         "boosted_healing_moves": ["Moonlight", "Synthesis", "Morning Sun"],
         "boosted_stat_boosters": ["Growth"],
+        "move_nerf_immunity": ["Hydro Steam"],
         "status_immunities": ["Frozen"],
         "lower_accuracy_moves": ["Thunder", "Hurricane"],
         "extended_by": "Heat Rock"
@@ -93,7 +101,7 @@ TERRAIN_EFFECTS = {
         "status_immunities": ["Asleep"],
         "moves_that_fail": ["Yawn", "Rest"],
         "boosted_moves": ["Rising Voltage", "Psyblade"],
-        "terrain_pulse_mod": ("Electric", 100), # * (Type change, damage multiplier)
+        "terrain_pulse_mod": ("Electric", 100), # * (Type change, new base power)
         "nature_power_move": ["Thunderbolt"],
         "secret_power_secondary": SecondaryEffect(30, apply_status, status=Paralysis()),
         "abilities_activated": ["Surge Surfer", "Hadron Engine", "Quark Drive"],
@@ -118,20 +126,20 @@ TERRAIN_EFFECTS = {
         "priority_moves_fail": True,
         "terrain_pulse_mod": ("Psychic", 100), # * (Type change, damage multiplier)
         "nature_power_move": ["Psychic"],
-        "secret_power_secondary": SecondaryEffect(30, boost_or_drop_stat, effect_type="stat", stat=["spd"], amount=1),
+        "secret_power_secondary": SecondaryEffect(30, boost_or_drop_stat, effect_type="stat", stats={"speed": -1}),
         "items_activated": ["Psychic Seed"],
         "camouflage_and_mimicry_type": "Psychic"
     },
     "Misty Terrain": {
         "grounded_only": True,
-        "nerfed_types": {"Dragon", 0.5},
+        "nerfed_types": {"Dragon": 0.5},
         "confusion_immunity": True,
         "boosted_moves": ["Misty Explosion"],
         "status_immunities": ["Asleep", "Burned", "Poisoned", "Paralyzed", "Frozen"],
         "moves_that_fail": ["Yawn", "Rest"],
         "terrain_pulse_mod": ("Fairy", 100), # * (Type change, damage multiplier)
         "nature_power_move": ["Moonblast"],
-        "secret_power_secondary": SecondaryEffect(30, boost_or_drop_stat, effect_type="stat", stat=["spatk"], amount=1),
+        "secret_power_secondary": SecondaryEffect(30, boost_or_drop_stat, effect_type="stat", stats={"special-attack": -1}),
         "items_activated": ["Psychic Seed"],
         "camouflage_and_mimicry_type": "Psychic"
     }
@@ -201,85 +209,24 @@ PROTECTION_RULES = {
 }
 
 NATURE_POWER_MOVES = {
-    (Environment.BUILDING, Environment.URBAN, Environment.GYM, Environment.BATTLEFIELD, Environment.LINK_BATTLE): DamagingMove(
-        name="Tri-Attack",
-        move_type="Normal",
-        category="Special",
-        pp=10,
-        base_power=80
-    ),
-    (Environment.CAVE,): DamagingMove(
-        name="Power Gem",
-        move_type="Rock",
-        category="Special",
-        pp=10,
-        base_power=80
-    ),
-    (Environment.SAND, Environment.ROCK, Environment.DEN, Environment.CROWN_TUNDRA): DamagingMove(
-        name="Earth Power",
-        move_type="Ground",
-        category="Special",
-        pp=10,
-        base_power=90
-    ),
-    (Environment.WATER,): DamagingMove(
-        name="Hydro Pump",
-        move_type="Water",
-        category="Special",
-        pp=10,
-        accuracy=80,
-        base_power=110
-    ),
-    (Environment.SNOW, Environment.ICE): DamagingMove(
-        name="Ice Beam",
-        move_type="Ice",
-        category="Special",
-        pp=10,
-        base_power=90
-    ),
-    (Environment.BRIDGE,): DamagingMove(
-        name="Air Slash",
-        move_type="Flying",
-        category="Special",
-        pp=10,
-        accuracy=95,
-        base_power=75
-    ),
-    (Environment.ELECTRIC_TERRAIN,): DamagingMove(
-        name="Thunderbolt",
-        move_type="Electric",
-        category="Special",
-        pp=10,
-        base_power=90
-    ),
-    (Environment.GRASSY_TERRAIN,): DamagingMove(
-        name="Energy Ball",
-        move_type="Grass",
-        category="Special",
-        pp=10,
-        base_power=90
-    ),
-    (Environment.PSYCHIC_TERRAIN,): DamagingMove(
-        name="Psychic",
-        move_type="Psychic",
-        category="Special",
-        pp=10,
-        base_power=90
-    ),
-    (Environment.MISTY_TERRAIN,): DamagingMove(
-        name="Moonblast",
-        move_type="Fairy",
-        category="Special",
-        pp=10,
-        base_power=90
-    )
+    (Environment.BUILDING, Environment.URBAN, Environment.GYM, Environment.BATTLEFIELD, Environment.LINK_BATTLE): "Tri Attack",
+    (Environment.CAVE,): "Power Gem",
+    (Environment.SAND, Environment.ROCK, Environment.DEN, Environment.CROWN_TUNDRA): "Earth Power",
+    (Environment.WATER,): "Hydro Pump",
+    (Environment.SNOW, Environment.ICE): "Ice Beam",
+    (Environment.BRIDGE,): "Air Slash",
+    (Environment.ELECTRIC_TERRAIN,): "Thunderbolt",
+    (Environment.GRASSY_TERRAIN,): "Energy Ball",
+    (Environment.PSYCHIC_TERRAIN,): "Psychic",
+    (Environment.MISTY_TERRAIN,): "Moonblast",
 }
 
 TYPE_STATUS_IMMUNITIES = {
     "Electric": ["Paralyzed"],
     "Fire": ["Burned"],
-    "Poison": ["Poisoned"],
-    "Steel": ["Poisoned"],
+    "Poison": ["Poisoned", "Badly Poisoned"],
+    "Steel": ["Poisoned", "Badly Poisoned"],
+    "Ice": ["Frozen"]
 }
 
 ABILITY_STATUS_IMMUNITIES = {
@@ -340,67 +287,176 @@ SEMI_INVULNERABLE_STATES = {
     }
 }
 
-SECONDARY_EFFECTS_RAW = {
-    "Thunderbolt": {
-        "chance": 10,
-        "effect_func": apply_status,
-        "status": [Paralysis()]
-    },
-    "Ice Beam": {
-        "chance": 10,
-        "effect_func": apply_status,
-        "status": [Freeze()]
-    },
-    "Flamethrower": {
-        "chance": 10,
-        "effect_func": apply_status,
-        "status": [Burn()]
-    },
-    "Tri-Attack": {
-        "chance": 20,
-        "effect_func": apply_status,
-        "status": [Burn(), Paralysis(), Freeze()]
-    },
-    "Sludge Bomb": {
-        "chance": 30,
-        "effect_func": apply_status,
-        "status": Poison()
-    },
-    "Fake Out": {
-        "chance": 100,
-        "effect_func": cause_flinch,
-    },
-    "Shadow Ball": {
-        "chance": 10,
-        "effect_func": boost_or_drop_stat,
-        "stat": ["spdef"],
-        "amount": -1
-    },
-    "Ancient Power": {
-        "chance": 10,
-        "effect_func": boost_or_drop_stat,
-        "stat": ["atk", "def", "spatk", "spdef", "spd"],
-        "target": "self",
-        "amount": 1
-    },
-    "Power Up Punch": {
-        "chance": 100,
-        "effect_func": boost_or_drop_stat,
-        "stat": ["atk"],
-        "target": "self",
-        "amount": 1
-    },
-    "Close Combat": {
-        "chance": 100,
-        "effect_func": boost_or_drop_stat,
-        "stat": ["def", "spdef"],
-        "target": "self",
-        "amount": 1,
-        "bypass_sheer_force": True,
-    }
+MINIMIZE_BOOSTED_MOVES = ["Body Slam", "Stomp", "Astonish", "Extrasensory",
+                          "Needle Arm", "Dragon Rush", "Shadow Force",
+                          "Steamroller", "Heat Crash", "Heavy Slam",
+                          "Phantom Force", "Flying Press", "Malicious Moonsault",
+                          "Double Iron Bash", "Supercell Slam"]
+
+# MOVE_ARCHETYPES = {
+#     # * Damaging move archetypes
+#     "binding": lambda info: "inflicts damage for" in info["short_effect"],
+#     "multiturn": lambda info: "Hits every turn" in info["short_effect"],
+#     "charging": lambda info: "Requires a turn to charge" in info["short_effect"],
+#     "recharge": lambda info: "to recharge" in info["short_effect"],
+#     "two_turn": lambda info: "hits next turn" in info["short_effect"],
+#     "draining": lambda info: info["meta"]["drain"] > 0,
+#     "recoil": lambda info: info["meta"]["drain"] < 0,
+#     "recoil_if_miss": lambda info: "If the user misses" in info["short_effect"],
+#     "flat_damage": lambda info: "points of damage" in info["short_effect"],
+#     "level_based": lambda info: "equal to the user’s level" in info["short_effect"],
+#     "delayed": lambda info: "two turns later" in info["short_effect"],
+#     "force_switch_damaging": lambda info: "Forces trainers to switch" in info["short_effect"] and info["power"],
+#     "pivot": lambda info: "User must switch out" in info["short_effect"],
+#     "grounding": lambda info: any(phrase in info["short_effect"] for phrase in ["Grounds the target", "Removes any immunity to Ground"]),
+#     "type_losing": lambda info: "Removes the user’s" in info["short_effect"],
+#     "exploding": lambda info: "User faints" in info["short_effect"],
+#     "false": lambda info: "Cannot lower the target’s HP below 1" in info["short_effect"],
+#     "user_hp_based": lambda info: "when the user has more HP remaining" in info["short_effect"],
+#     "target_hp_based": lambda info: "targets with more HP remaining" in info["short_effect"],
+#     "low_hp_based": lambda info: "targets with less HP remaining" in info["short_effect"],
+#     "stat_scaling": lambda info: "the more the user’s stats have been raised" in info["short_effect"],
+#     "ohko": lambda info: info["meta"]["category"]["name"] == "ohko",
+
+#     # * Utility
+#     "protection": lambda info: any(
+#         phrase in info["short_effect"]
+#         for phrase in [
+#             "Blocks damaging moves",
+#             "Prevents any moves from hitting",
+#             "Protects all friendly pokemon"]),
+#     "status_applying": lambda info: info["meta"]["category"]["name"] == "ailment",
+#     "stat_changing": lambda info: any(
+#         phrase in info["short_effect"]
+#         for phrase in ["Raises", "Lowers"]) and not info["power"],
+#     "trapping": lambda info: "Prevents the target from leaving battle" in info["short_effect"],
+#     "weather_setting": lambda info: "Changes the weather" in info["short_effect"],
+#     "terrain_setting": lambda info: "Changes the terrain" in info["short_effect"],
+#     # NOTE: Room setting moves must be manually edited in
+#     # NOTE: Hazard setting moves must be manually edited
+#     "screen_setting": lambda info: any(
+#         phrase in info["short_effect"]
+#         for phrase in [
+#             "Reduces damage",
+#             "from scoring critical hits",
+#             "from major status ailments and confusion",
+#             "from being changed by"]),
+#     "healing": lambda info: "Heals the user" in info["short_effect"],
+#     "weather_healing": lambda info: "Heals the user" in info and "Affected by weather" in info["short_effect"],
+#     # NOTE: Timed flag moves must be manually edited
+#     "force_switch_status": lambda info: "Forces trainers to switch" in info["short_effect"] and not info["power"],
+#     "type_changing": lambda info:"Changes the target’s type" in info["short_effect"],
+#     "type_adding": lambda info:"to the target’s types" in info["short_effect"],
+#     "item_swap": lambda info: "swap items" in info["short_effect"],
+
+#     # * Multistrike
+#     "multistrike_random": lambda info: 
+#         "Hits 2-5 times" in info["short_effect"]
+#         and info["meta"]["min_hits"] != info["meta"]["max_hits"],
+#     "multistrike_fixed": lambda info: (
+#         info["meta"]["min_hits"] and info["meta"]["max_hits"])
+#         and info["meta"]["min_hits"] == info["meta"]["max_hits"],
+    
+#     "damaging_move": lambda info: info["meta"] and info["meta"]["category"]["name"] in ["damage", "damage+ailment", "damage+lower", "damage+raise"]
+# }
+
+ARCHETYPES_CLASS_MAP = {
+    "damaging_move": DamagingMove,
+    "binding": BindingMove,
+    "multiturn": MultiTurnMove,
+    "charging": ChargingMove,
+    "recharge": RechargeMove,
+    "two_turn": TwoTurnMove,
+    "draining": DrainingMove,
+    "recoil": RecoilMove,
+    "recoil_if_miss": RecoilIfMissMove,
+    "flat_damage": FlatDamageMove,
+    "level_based": LevelBasedDamageMove,
+    "delayed": DelayedMove,
+    "force_switch_damaging": ForceSwitchDamagingMove,
+    "pivot": PivotMove,
+    "grounding": GroundingMove,
+    "type_losing": TypeLosingMove,
+    "exploding": ExplodingMove,
+    "false": FalseMove,
+    "user_hp_based": UserHPBasedMove,
+    "target_hp_based": TargetHPBasedMove,
+    "low_hp_based": UserLowHPMove,
+    "stat_scaling": StatChangeScalingMove,
+
+    # * Utility
+    "protection": ProtectionMove,
+    "status_applying": StatusApplyingMove,
+    "stat_changing": StatChangingMove,
+    "identifying": IdentifyingMove,
+    "trapping": TrappingMove,
+    "weather_setting": WeatherSettingMove,
+    "terrain_setting": TerrainSettingMove,
+    "screen_setting": ScreenMove,
+    "room_setting": RoomSettingMove,
+    "hazard_setting": HazardSettingMove,
+    "force_switch_status": ForceSwitchStatusMove,
+    "timed_flag": TimedFlagMove,
+    "healing": HealingMove,
+    "weather_healing": WeatherHealingMove,
+    "type_changing": TypeChangingMove,
+    "type_adding": TypeAddingMove,
+    "item_swap": ItemSwapMove,
+
+    # * Multistrike
+    "multistrike_random": RandomMultistrikeMove,
+    "multistrike_fixed": FixedMultistrikeMove,
+    "multistrike_sequential": SequentialMultistrikeMove
 }
 
-SECONDARY_EFFECTS = create_secondary_effect(SECONDARY_EFFECTS_RAW)
+SECONDARY_EFFECTS_BUILD_MAP = {
+    "damage+ailment": lambda info: SecondaryEffect(
+        chance=info["chance"],
+        effect_func=apply_status,
+        target="opponent",
+        effect_type="status",
+        status=info["status"]
+    ),
+    "damage+raise": lambda info: SecondaryEffect(
+        chance=info["chance"],
+        effect_func=boost_or_drop_stat,
+        target="user",
+        effect_type="stat",
+        stats=info["stat_changes"]
+    ),
+    "damage+lower": lambda info: SecondaryEffect(
+        chance=info["chance"],
+        effect_func=boost_or_drop_stat,
+        target="opponent",
+        effect_type="stat",
+        stats=info["stat_changes"]
+    ),
+    "damage+confusion": lambda info: SecondaryEffect(
+        chance=info["chance"],
+        effect_func=confuse_target,
+        target="opponent",
+        effect_type="status",
+    ),
+    "damage+flinch": lambda info: SecondaryEffect(
+        chance=info["chance"],
+        effect_func=cause_flinch,
+        target="opponent",
+        effect_type="status",
+    ),
+    "damage+leech_seed": lambda info: SecondaryEffect(
+        chance=info["chance"],
+        effect_func=plant_seed,
+        target="opponent",
+        effect_type="status"
+    ),
+    "damage+hazard": lambda info: SecondaryEffect(
+        chance=info["chance"],
+        effect_func=set_entry_hazard,
+        target="opponent",
+        effect_type="hazard",
+        hazard=info["hazard"]
+    ),
+}
 
 EFFECT_OVERRIDES = {
     "use_defender_attack": ["Foul Play"],
@@ -431,6 +487,9 @@ EFFECT_OVERRIDES = {
     "cannot_be_sketch_copied": ["Chatter", "Struggle", "Sketch", "Selfdestruct", "Explosion",
                                 "Dark Void", "Hyperspace Fury", "Revival Blessing", "Tera Starstorm"], # * Add every z-move
     "cannot_be_mirrored": [],
+
+    "ignores_defense": ["Darkest Lariat", "Sacred Sword"],
+    "ignores_evasion": ["Darkets Lariat", "Sacred Sword"]
 }
 
 GRAVITY_DISABLED = [

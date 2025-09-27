@@ -1,11 +1,13 @@
 from __future__ import annotations
 from typing import TYPE_CHECKING
 from moves.base import NonDamagingMove
+from utils.decorators import register_move
 
 if TYPE_CHECKING:
     from core.pokemon import Pokemon
     from battle import Battle
 
+@register_move("baton-pass")
 class BatonPass(NonDamagingMove):
     def __init__(
             self, name, move_type, category, pp,
@@ -37,6 +39,7 @@ class BatonPass(NonDamagingMove):
 
         print(f"{attacker.name} passed its stats to {incoming_pokemon.name}!")
 
+@register_move("healing-wish")
 class HealingWish(NonDamagingMove):
     def __init__(
             self, name, move_type, category, pp,
@@ -56,6 +59,7 @@ class HealingWish(NonDamagingMove):
             "counter": 0,
         })
 
+@register_move("lunar-dance")
 class LunarDance(NonDamagingMove):
     def __init__(
             self, name, move_type, category, pp,
@@ -75,6 +79,7 @@ class LunarDance(NonDamagingMove):
             "counter": 0,
         })
 
+@register_move("wish")
 class Wish(NonDamagingMove):
     def __init__(
             self, name, move_type, category, pp,
@@ -93,3 +98,28 @@ class Wish(NonDamagingMove):
             "counter": 2
         })
         print(f"{attacker.name} made a wish!")
+
+@register_move("revival-blessing")
+class RevivalBlessing(NonDamagingMove):
+    def __init__(
+            self, name, move_type, category, pp,
+            priority=0, target="opponent", accuracy=100,
+            effect_overrides=None, bases=None):
+        super().__init__(
+            name, move_type, category, pp,
+            priority, target, accuracy,
+            effect_overrides, bases)
+        
+    def execute(self, attacker, defender, battle, **kwargs):
+        super().execute(attacker, defender, battle, **kwargs)
+
+        trainer = battle.get_trainer_of(attacker)
+        
+        attacker.stats.max_hp = 0
+
+        incoming_pokemon = trainer.choose_fainted_pokemon(attacker)
+
+        incoming_pokemon.stats.current_hp += incoming_pokemon.stats.max_hp // 4
+
+        trainer.switch_pokemon(incoming_pokemon)
+        print(f"{incoming_pokemon.name} was revived!")

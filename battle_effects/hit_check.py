@@ -34,4 +34,4 @@ class HitCheck(BattleEffect):
         if attacker.ability == "No Guard" or defender.ability == "No Guard":
             return True
 
-        return move.target == "self" or "always_hits" in getattr(move, "effect_overrides", [])
+        return not move.accuracy or move.target == "self" or defender.battle_flags.has_effect("glaive-rush")

@@ -12,11 +12,14 @@ class WeatherCheck(BattleEffect):
 
         return move.accuracy
     
-    def get_weather_multiplier(self, move_type, weather):
+    def get_weather_multiplier(self, move_name, move_type, weather):
         from utils.rules import WEATHER_EFFECTS
         weather_data = WEATHER_EFFECTS.get(weather, {})
         type_modifiers = weather_data.get("types_modified", {})
 
         weather_modifier = type_modifiers.get(move_type, 1.0)
+
+        if move_name in weather_data.get("move_nerf_immunity", []):
+            weather_modifier = 1.5
 
         return weather_modifier

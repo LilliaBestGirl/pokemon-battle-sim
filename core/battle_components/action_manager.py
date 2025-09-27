@@ -23,6 +23,22 @@ class Action:
         self.target_trainer = target_trainer
 
     def __lt__(self, other):
+        if (
+            self.action_type == ActionType.MOVE 
+            and self.move.name == "Pursuit"
+            and other.action_type == ActionType.SWITCH
+            and other.pokemon == self.target_trainer.active_pokemon
+        ):
+            return True
+        
+        if (
+            other.action_type == ActionType.MOVE
+            and other.move.name == "Pursuit"
+            and self.action_type == ActionType.SWITCH
+            and self.pokemon == other.target_trainer.active_pokemon
+        ):
+            return False
+
         if self.action_type == ActionType.SWITCH and other.action_type != ActionType.SWITCH:
             return True
         if other.action_type == ActionType.SWITCH and self.action_type != ActionType.SWITCH:

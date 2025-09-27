@@ -1,15 +1,15 @@
 from random import choice
 
 class Trainer:
-    def __init__(self, name, team):
+    def __init__(self, name, team=None):
         self.name = name
-        self.team = team if team is not None else []
+        self.team = team or []
         self.active_index = 0
-        self.active_pokemon = self.team[self.active_index]
+        self.active_pokemon = None
+        self.faint_count = 0
 
     def _get_available_indices(self):
         available = [i for i, p in enumerate(self.team) if i != self.active_index and not p.is_fainted()]
-        print(available)
         return available
     
     def _set_active_pokemon(self, index):

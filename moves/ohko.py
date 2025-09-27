@@ -18,8 +18,8 @@ class OHKOMove(DamagingMove):
         if attacker.battle_flags.destiny_bond:
             attacker.battle_flags.destiny_bond = False
 
-        battle.turn_manager.last_move = self
-        battle.turn_manager.last_used_move[attacker] = self
+        battle.turn_manager.last_move = self.copy_move(**self._copy_init_args)
+        battle.turn_manager.last_used_move[attacker] = self.copy_move(**self._copy_init_args)
 
         if attacker.stats.level < defender.stats.level:
             print("But it failed!")
@@ -36,6 +36,9 @@ class OHKOMove(DamagingMove):
 
         chance_to_hit = (attacker.stats.level - defender.stats.level) + 30
         chance_to_hit = max(min(chance_to_hit, 100), 0)
+
+        if defender.battle_flags.timed_flags["telekinesis"]["active"] or defender.battle_flags.timed_flags["sure_shot"]["active"]:
+            chance_to_hit = 100
 
         roll = randint(1, 100)
         if roll <= chance_to_hit:

@@ -19,15 +19,12 @@ class StatusComponent:
     def is_paralyzed(self):
         return isinstance(self.status, Paralysis)
     
-    def is_immune(self, status, target=None): 
-        if isinstance(status, Burn) and "Fire" in target.types:
-            return True
+    def is_immune(self, status, target=None):
+        from utils.rules import TYPE_STATUS_IMMUNITIES
         
-        if isinstance(status, Paralysis) and "Electric" in target.types:
-            return True
-        
-        if isinstance(status, (Poison, BadlyPoisoned)) and any(t in ["Poison", "Steel"] for t in target.types):
-            return True
+        for pokemon_type in target.types:
+            if status.name in TYPE_STATUS_IMMUNITIES.get(pokemon_type, []):
+                return False
         
         return False
     
@@ -52,15 +49,11 @@ class StatusComponent:
         print(f"{self.owner.name} snapped out of confusion!")
     
     def can_act(self):
-        if self.owner.battle_flags.timed_flags["confused"]["active"]:
-            self.check_confusion()
-        
         if self.status and not self.status.on_turn_start(self.owner):
+            self.owner.battle_flags.move_failed_last_turn = True
             return False
         
-        if self.owner.battle_flags.flinched:
-            print(f"{self.owner.name} flinched and couldn't move!")
-            self.battle_flags.flinched = False
+        if self.owner.battle_flags.timed_flags["confused"]["active"] and not self.check_confusion():
             return False
         
         return True
@@ -71,6 +64,7 @@ class StatusComponent:
             return True
 
         if randint(1,100) <= 33:
+            self.owner.battle_flags.move_failed_last_turn = True
             power = 40
             attack = self.owner.stats.get_modified_stat(self.owner.stats.attack, "atk")
 

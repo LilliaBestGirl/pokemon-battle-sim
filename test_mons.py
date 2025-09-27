@@ -38,7 +38,7 @@ celebi = Pokemon(
 
 silvally = Pokemon(
     name="Silvally",
-    types=["Fairy"],
+    types=["Ghost"],
     gender="Genderless",
     ability=None, # * For now
     moves=[],

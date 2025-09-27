@@ -20,9 +20,8 @@ class HazardManager:
 
         if hazard.name not in target_side:
             print(hazard.message)
-            target_side[hazard.name] = hazard
+            target_side[hazard.name] = hazard()
         elif hazard.is_layered:
-            print(hazard.message)
             target_side[hazard.name].add_layer()
         else:
             print("But it failed!")

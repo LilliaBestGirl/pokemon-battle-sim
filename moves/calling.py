@@ -3,11 +3,13 @@ from typing import TYPE_CHECKING
 from random import choice
 from moves.base import NonDamagingMove
 from core.status import Sleep
+from utils.decorators import register_move
 
 if TYPE_CHECKING:
     from core.pokemon import Pokemon
     from moves.base import Move
 
+@register_move("sleep-talk")
 class SleepTalk(NonDamagingMove):
     can_be_copycat_called = False
     can_be_called_by_sleep_talk = False
@@ -39,6 +41,7 @@ class SleepTalk(NonDamagingMove):
         else:
             print("But it failed!")
 
+@register_move("copycat")
 class Copycat(NonDamagingMove):
     can_be_copycat_called = False
     can_be_called_by_sleep_talk = False
@@ -64,6 +67,7 @@ class Copycat(NonDamagingMove):
         else:
             print("But it failed!")
 
+@register_move("mirror-move")
 class MirrorMove(NonDamagingMove):
     can_be_copycat_called = False
     can_be_called_by_sleep_talk = False
@@ -89,6 +93,7 @@ class MirrorMove(NonDamagingMove):
         else:
             print("But it failed!")
 
+@register_move("assist")
 class Assist(NonDamagingMove):
     can_be_copycat_called = False
     can_be_called_by_sleep_talk = False
@@ -123,6 +128,7 @@ class Assist(NonDamagingMove):
         print(f"{attacker.name} used {chosen_move.name}!")
         chosen_move.execute(attacker, defender, battle, **kwargs)
 
+@register_move("mimic") 
 class Mimic(NonDamagingMove):
     can_be_copycat_called = False
     can_be_called_by_sleep_talk = False
@@ -148,6 +154,7 @@ class Mimic(NonDamagingMove):
         defender_last_move.mimicked = True
         attacker.moves[attacker.moves.index(self)] = defender_last_move
 
+@register_move("sketch")
 class Sketch(NonDamagingMove):
     can_be_copycat_called = False
     can_be_called_by_sleep_talk = False
@@ -172,6 +179,7 @@ class Sketch(NonDamagingMove):
         
         attacker.moves[attacker.moves.index(self)] = defender_last_move
 
+@register_move("nature-power")
 class NaturePower(NonDamagingMove):
     def __init__(
             self, name, move_type, category, pp,
@@ -185,11 +193,13 @@ class NaturePower(NonDamagingMove):
     def execute(self, attacker, defender, battle, **kwargs):
         super().execute(attacker, defender, battle, **kwargs)
         from utils.rules import NATURE_POWER_MOVES
+        from factories.move_factory import MoveFactory
         
         current_environment = battle.get_current_environment()
 
-        for environment, move in NATURE_POWER_MOVES.items():
+        for environment, move_name in NATURE_POWER_MOVES.items():
             if current_environment in environment:
+                move = MoveFactory.create(move_name)
                 print(f"{attacker.name} used {move.name}!")
                 move.execute(attacker, defender, battle, **kwargs)
                 return

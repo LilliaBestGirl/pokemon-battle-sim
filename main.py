@@ -1,142 +1,83 @@
-from core.pokemon import Pokemon
-from moves.base import Move
-from core.status import Paralysis
-from trainer.trainer import Trainer
 from battle import Battle
-from core.secondary_effect import SecondaryEffect
-from core.effects import boost_or_drop_stat
+from setup import build_team
+from trainer.user_trainer import UserTrainer
+from trainer.ai_trainer import AITrainer
 
-tackle = Move("Tackle", "Normal", "Physical", 40, 100, 0, makes_contact=True)
-ember = Move("Ember", "Fire", "Special", 40, 100, 0)
-water_gun = Move("Water Gun", "Water", "Special", 40, 100, 0)
-thunder_wave = Move("Thunder Wave", "Electric", "Status", 0, 100, 0, status_condition=Paralysis())
+def main():
+    user_trainer = UserTrainer("Joey") # * You may change the name of the trainer here
+    ai_trainer = AITrainer("Lance") # * You may change the name of the trainer here
 
-growl = Move(
-    name="Growl",
-    type="Normal",
-    category="Status",
-    priority=0,
-    target_stat="atk",
-    stat_stage=-1,
-)
+    """
+        Teams are defined as a list of Pokémon with their name, gender, and moves.
+        Below is the expected format (see the AI Trainer's team for an example):
 
-leer = Move(
-    name="Leer",
-    type="Normal",
-    category="Status",
-    priority=0,
-    target_stat="def",
-    stat_stage=-1,
-)
+            {
+                "name": "Pokemon Name",      # The Pokémon's name
+                "gender": "Gender",          # Can be "Male", "Female", or "Genderless"
+                "moves": ["Move 1", "Move 2"] # Up to 4 moves per Pokémon
+            },
+            ...
 
-confuse_ray = Move(
-    name="Confuse Ray",
-    type="Ghost",
-    category="Status",
-    priority=0,
-    secondary_effects={"confuse": 100}
-)
+        NOTES:
+        - A team can have a maximum of 6 Pokémon.
+        - A Pokémon can know a maximum of 4 moves.
+        - Names are not case sensitive, but spacing and hyphens must match exactly
+        (e.g. "Will-O-Wisp", "Raging Bolt").
+        - Some Pokémon have alternate forms, written in a dash-separated format or you may remove them for spaces
+        (e.g. `urshifu-rapid-strike-style`).
+        - This implementation does not enforce move legality. Any move can be assigned
+        to any Pokémon, even if it normally could not learn that move.
 
-withdraw = Move(
-    name="Withdraw", 
-    type="Water",
-    category="Status",
-    priority=0, 
-    target_stat="def", 
-    stat_stage=1,
-    target="self"
-)
+        LIMITATIONS:
+        - Shadow moves (special moves from spinoff games) are not supported.
+        The move list is based on the PokeAPI and currently ends at ID 919.
+        - Z-Moves and Max Moves (special move types from later generations) can be
+        created but do not yet work as intended.
 
-foul_play = Move(
-    name="Foul Play",
-    type="Dark",
-    category="Physical",
-    base_power=95,
-    accuracy=100,
-    priority=0,
-    effect_overrides=["use_defender_attack"]
-)
+        For correct names, see:
+        - https://bulbapedia.bulbagarden.net
+        - https://pokemondb.net
+        - https://pokeapi.co
+    """
 
-psyshock = Move(
-    name="Psyshock",
-    type="Psychic",
-    category="Special",
-    base_power=80,
-    accuracy=100,
-    priority=0,
-    effect_overrides=["use_def_over_spdef"]
-)
-
-meteor_mash = Move(
-    name="Meteor Mash",
-    type="Steel",
-    category="Physical",
-    base_power=90,
-    accuracy=90,
-    makes_contact=True,
-    secondary_effects=[
-        SecondaryEffect(chance=100, effect_func=boost_or_drop_stat, target="self", effect_type="stat", stat="atk", amount=1)
+    user_trainer_team = [
+        # * Your team goes here
+        {
+        "name": "Tauros",
+        "gender": "Male",
+        "moves": ["Tackle"],
+        },
+        {
+            "name": "Raichu",
+            "gender": "Male",
+            "moves": ["Tackle", "Growl"],
+        }
     ]
-)
 
-protect = Move(
-    name="Protect",
-    type="Normal",
-    category="Status",
-    priority=4,
-    target="self",
-    effect_overrides=["protection"]
-)
+    ai_trainer_team = [
+        {
+            "name": "Miltank",
+            "gender": "Female",
+            "moves": ["Stomp", "Body Slam"],
+        },
+        {
+            "name": "Dragonite",
+            "gender": "Male",
+            "moves": ["Dragon Claw", "Dragon Dance"],
+        },
+        {
+            "name": "Mew",
+            "gender": "Genderless",
+            "moves": ["Psychic", "Thunderbolt"],
+        }
+    ]
 
-spiky_shield = Move(
-    name="Spiky Shield",
-    type="Grass",
-    category="Status",
-    priority=4,
-    target="self",
-    effect_overrides=["protection", "deals_damage_on_contact"]
-)
+    user_trainer.team = build_team(user_trainer_team)
+    ai_trainer.team = build_team(ai_trainer_team)
 
-kings_shield = Move(
-    name="King's Shield",
-    type="Steel",
-    category="Status",
-    priority=4,
-    target="self",
-    effect_overrides=["protection", "block_damaging_only", "lower_attack_on_contact"],
-)
+    battle = Battle(user_trainer, ai_trainer)
 
-charmander = Pokemon("Charmander", ["Fire"], 
-                     base_hp=39, base_atk=52, base_def=43,
-                     base_spatk=60, base_spdef=50, base_spd=65,
-                     level=5, nature='Jolly', moves=[tackle, protect, ember])
-
-squirtle = Pokemon("Squirtle", ["Water"],
-                   base_hp=44, base_atk=48, base_def=65,
-                   base_spatk=50, base_spdef=64, base_spd=43,
-                   level=5, nature="Modest", moves=[tackle, growl, withdraw])
-
-bulbasaur = Pokemon("Bulbasaur", ["Grass", "Poison"],
-                    base_hp=45, base_atk=49, base_def=49,
-                    base_spatk=65, base_spdef=65, base_spd=45,
-                    level=5, nature="Modest", moves=[tackle, growl])
-
-pikachu = Pokemon("Pikachu", ["Electric"],
-                  base_hp=35, base_atk=55, base_def=40,
-                  base_spatk=50, base_spdef=50, base_spd=90,
-                  level=5, nature="Timid", moves=[tackle, growl, thunder_wave])
-
-trainer1 = Trainer(
-    name="Red",
-    team=[charmander, pikachu]
-)
-
-trainer2 = Trainer(
-    name="Blue",
-    team=[squirtle, bulbasaur]
-)
-
-test_battle = Battle(trainer1, trainer2)
+    battle.start()
 
 if __name__ == "__main__":
-    test_battle.start()
+    main()

@@ -2,7 +2,7 @@ from random import choice
 from trainer.trainer import Trainer
 
 class AITrainer(Trainer):
-    def __init__(self, name, team):
+    def __init__(self, name, team = None):
         super().__init__(name, team)
 
     def choose_first_pokemon(self):
@@ -24,7 +24,7 @@ class AITrainer(Trainer):
         if chosen_action == "attack":
             chosen_move = self.choose_move()
             return Action(
-                priority=chosen_move.priority,
+                priority=chosen_move.get_priority(self.active_pokemon, opposing_trainer.active_pokemon, battle),
                 speed=self.active_pokemon.stats.speed,
                 pokemon=self.active_pokemon,
                 trainer=self,
@@ -34,8 +34,6 @@ class AITrainer(Trainer):
             )
         elif chosen_action == "switch":
             chosen_pokemon = self.choose_switch()
-
-            print(f"From AI trainer: {self.active_pokemon}")
             if chosen_pokemon:
                 return Action(
                     priority=0,
@@ -56,6 +54,11 @@ class AITrainer(Trainer):
             return self.team[choice(available)]
         
         return None
+    
+    def choose_fainted_pokemon(self, active_pokemon):
+        fainted_party = [pokemon for pokemon in self.team if pokemon.is_fainted() and active_pokemon != self.active_pokemon]
+
+        return choice(fainted_party)
 
     def switch_pokemon(self, pokemon):
         self._set_active_pokemon(self.team.index(pokemon))

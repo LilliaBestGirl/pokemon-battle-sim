@@ -1,8 +1,7 @@
 import random
 
 class StatusCondition:
-    def __init__(self, name):
-        self.name = name
+    name = ""
 
     def on_turn_start(self, pokemon):
         return True
@@ -15,13 +14,9 @@ class StatusCondition:
     
     def on_switchout(self):
         pass
-
-    def __str__(self):
-        return f"{self.name}"
     
 class Paralysis(StatusCondition):
-    def __init__(self):
-        super().__init__("Paralyzed")
+    name = "Paralyzed"
 
     def on_turn_start(self, pokemon):
         if random.randint(1, 100) <= 50:
@@ -30,8 +25,8 @@ class Paralysis(StatusCondition):
         return True
     
 class Sleep(StatusCondition):
+    name = "Asleep"
     def __init__(self):
-        super().__init__("Asleep")
         self.remaining_turns = random.randint(1, 3)
 
     def on_turn_start(self, pokemon):
@@ -47,8 +42,7 @@ class Sleep(StatusCondition):
         return False
     
 class Freeze(StatusCondition):
-    def __init__(self):
-        super().__init__("Frozen")
+    name = "Frozen"
     
     def on_turn_start(self, pokemon):
         if random.randint(1, 100) <= 20:
@@ -59,8 +53,7 @@ class Freeze(StatusCondition):
             return False
 
 class Burn(StatusCondition):
-    def __init__(self):
-        super().__init__("Burned")
+    name = "Burned"
 
     def on_turn_end(self, pokemon):
         damage = max(1, pokemon.stats.max_hp // 16)
@@ -68,8 +61,7 @@ class Burn(StatusCondition):
         print(f"{pokemon.name} is hurt by the burn!")
 
 class Poison(StatusCondition):
-    def __init__(self):
-        super().__init__("Poisoned")
+    name = "Poisoned"
 
     def on_turn_end(self, pokemon):
         damage = max(1, pokemon.stats.max_hp // 8)
@@ -77,8 +69,9 @@ class Poison(StatusCondition):
         print(f"{pokemon.name} is hurt by the poison!")
 
 class BadlyPoisoned(StatusCondition):
+    name = "Badly Poisoned"
+
     def __init__(self):
-        super().__init__("Badly Poisoned")
         self.turns_active = 0
     
     def on_turn_end(self, pokemon):

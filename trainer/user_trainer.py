@@ -1,7 +1,7 @@
 from trainer.trainer import Trainer
 
 class UserTrainer(Trainer):
-    def __init__(self, name, team):
+    def __init__(self, name, team=None):
         super().__init__(name, team)
 
     def choose_first_pokemon(self):
@@ -39,7 +39,7 @@ class UserTrainer(Trainer):
                 move = self.choose_move()
                 if move:
                     return Action(
-                        priority=move.priority,
+                        priority=move.get_priority(self.active_pokemon, opposing_trainer.active_pokemon, battle),
                         speed=self.active_pokemon.stats.speed,
                         pokemon=self.active_pokemon,
                         trainer=self,
@@ -63,18 +63,9 @@ class UserTrainer(Trainer):
                 print("Invalid input. Please enter 1 or 2.\n")
 
     def choose_move(self):
-        from moves.damaging import RecoilMove
+        from factories.move_factory import MoveFactory
         locked_move = self.active_pokemon.battle_flags.locked_move
-        struggle = RecoilMove(
-            name="Struggle",
-            move_type="Normal",
-            category="Physical",
-            pp=1,
-            base_power=50,
-            accuracy=1000,
-            makes_contact=True,
-            recoil_fraction=0.25
-        )
+        struggle = MoveFactory.create("Struggle")
 
         if locked_move:
             if self.active_pokemon.battle_flags.can_use_move(locked_move):
@@ -137,6 +128,30 @@ class UserTrainer(Trainer):
                 continue
             except IndexError:
                 print("Invalid index. Please enter a number between 1 and 6.\n")
+                continue
+
+    def choose_fainted_pokemon(self, active_pokemon):
+        fainted_party = [pokemon for pokemon in self.team if pokemon.is_fainted() and active_pokemon != self.active_pokemon]
+        while True:
+            try:
+                print(f"{self.name}'s fainted party:")
+                for i, pokemon in enumerate(fainted_party):
+                    print(f"{i + 1}: {pokemon}")
+
+                choice = input(f"Choose a fainted pokemon (1-{len(fainted_party)}):")
+
+                chosen_pokemon = fainted_party[int(choice) - 1]
+
+                if chosen_pokemon == self.active_pokemon:
+                    print("You cannot choose the active pokemon!\n")
+                    continue
+
+                return chosen_pokemon
+            except ValueError:
+                print("Invalid input. Please enter a number.\n")
+                continue
+            except IndexError:
+                print(f"Invalid index. Please enter a number between 1 and {len(fainted_party)}.\n")
                 continue
 
     def switch_pokemon(self, pokemon):

@@ -3,14 +3,14 @@ from utils.data import NATURES, STAT_CHANGE_DESCRIPTORS
 from utils.rules import WEATHER_EFFECTS
 
 class StatBlock:
-    def __init__(self, base_stats, level, evs, ivs, nature, friendship, owner):
+    def __init__(self, base_stats, level, evs, ivs, nature, friendship, weight, owner):
         self.base_stats = base_stats
         self.stat_changes = {
-            "atk": 0,
-            "def": 0,
-            "spatk": 0,
-            "spdef": 0,
-            "spd": 0,
+            "attack": 0,
+            "defense": 0,
+            "special-attack": 0,
+            "special-defense": 0,
+            "speed": 0,
             "accuracy": 0,
             "evasion": 0,
         }
@@ -23,14 +23,16 @@ class StatBlock:
         self.nature_mod = NATURES.get(nature, (1.0, 1.0, 1.0 ,1.0, 1.0))
         self.owner = owner
         self.friendship = friendship
-        self.weight = 0 # ! Data from PokeAPI
+
+        self.original_weight = weight
+        self.current_weight = weight
 
         self.max_hp = self.calculate_stat("hp")
         self.current_hp = self.max_hp
 
     @property
     def attack(self):
-        if self.owner.battle_flags.power_trick:
+        if self.owner.battle_flags.has_effect("power_trick"):
             calculated_stat = self.calculate_stat("def")
         else:
             calculated_stat = self.calculate_stat("atk")
@@ -42,7 +44,7 @@ class StatBlock:
     
     @property
     def defense(self):
-        if self.owner.battle_flags.power_trick:
+        if self.owner.battle_flags.has_effect("power_trick"):
             calculated_stat = self.calculate_stat("atk")
         else:
             calculated_stat = self.calculate_stat("def")
@@ -90,15 +92,20 @@ class StatBlock:
 
         if current == new:
             direction = "higher" if stage_change > 0 else "lower"
-            print(f"{self.name}'s {stat.upper()} won't go any {direction}!")
+            print(f"{self.owner.name}'s {stat.upper()} won't go any {direction}!")
         else:
+            if stage_change > 0:
+                self.owner.battle_flags.stats_raised = True
+            else:
+                self.owner.battle_flags.stats_dropped = True
+
             self.stat_changes[stat] = new
 
             change_desc = STAT_CHANGE_DESCRIPTORS.get(stage_change)
             if change_desc:
-                print(f"{self.name}'s {stat.upper()} {change_desc}")
+                print(f"{self.owner.name}'s {stat} {change_desc}!")
             else:
-                print(f"{self.name}'s {stat.upper()} was raised!")
+                print(f"{self.owner.name}'s {stat} was raised!")
 
     def get_modified_stat(self, base_stat: int, stat_name: str, ignore_buffs=False, ignore_debuffs=False):
         stage = self.stat_changes.get(stat_name, 0)

@@ -6,8 +6,11 @@ from moves.damaging import RecoilMove
 
 class Pokemon:
     def __init__(
-            self, name, types, gender, ability, moves, base_stats, friendship=255, level=50, ivs=None,
-            evs=None, nature="Hardy", battle=None, held_item=None, available_forms=None):
+            self, name, types, gender, ability, moves,
+            base_stats, friendship=255, weight=0, level=50,
+            ivs=None, evs=None, nature="Hardy", battle=None,
+            held_item=None, sprite=None, available_forms=None,
+            hidden_power_type="Normal"):
         
         # TODO: Get the necessary data from the PokeAPI, eventually the class will only take the pokemon's name at instantiation (ex. Pokemon("Pikachu"))
         self.name = name
@@ -15,6 +18,7 @@ class Pokemon:
         self.gender = gender
         self.ability = ability
         self.held_item = held_item
+        self.sprite = sprite
         self.current_form = None
         self.available_forms = available_forms or {}
         self.battle = battle
@@ -26,6 +30,7 @@ class Pokemon:
             ivs,
             nature,
             friendship,
+            weight,
             self
         )
         
@@ -34,6 +39,7 @@ class Pokemon:
         self.battle_flags: BattleFlags = BattleFlags(self)
 
         self.original_state = None
+        self.hidden_power_type = hidden_power_type
 
     def __str__(self):
         return f"{self.name} ({"/".join(self.types)})"
@@ -42,29 +48,33 @@ class Pokemon:
         return self.stats.current_hp <= 0
     
     def is_grounded(self):
-        if self.battle_flags.grounded:
-            return True
-        
         if self.battle.field_flags.gravity:
+            return True
+
+        if self.battle_flags.has_effect("grounded"):
             return True
 
         if "Flying" in self.types or self.ability == "Levitate":
             return False
-        
+
         return True
+    
+    def restore_original_state(self):
+        if not self.original_state:
+            return
+        
+        self.types = self.original_state["types"]
+        self.ability = self.original_state["ability"]
+        self.gender = self.original_state["gender"]
+        self.stats.base_stats = self.original_state["base_stats"]
+        self.stats.stat_changes = self.original_state["stat_changes"]
+        self.stats.weight = self.original_state["weight"]
+        self.moves = self.original_state["moves"]
     
     # TODO: Currently computer choice, should be user input eventually
     def choose_move(self):
-        struggle = RecoilMove(
-                name="Struggle",
-                move_type="Normal",
-                category="Physical",
-                pp=1,
-                base_power=50,
-                accuracy=1000,
-                makes_contact=True,
-                recoil_fraction=0.25
-            )
+        from factories.move_factory import MoveFactory
+        struggle = MoveFactory.create("Struggle")
                 
         if self.battle_flags.locked_move:
             locked_move = self.battle_flags.locked_move if self.battle_flags.can_use_move(self.battle_flags.locked_move) else None
@@ -95,11 +105,13 @@ class Pokemon:
     
     def take_damage(self, amount):
         self.stats.current_hp = max(0, self.stats.current_hp - amount)
-        print(f"{self.name} took {amount} damage! (HP: {self.stats.current_hp}/{self.stats.max_hp})")
 
-        if self.battle_flags.bide:
-            self.battle_flags.damage_stored += amount
-            print(f"Current stored damage: {self.battle_flags.damage_stored}")
+        if amount > 0:
+            print(f"{self.name} took {amount} damage! (HP: {self.stats.current_hp}/{self.stats.max_hp})")
+
+            if self.battle_flags.bide:
+                self.battle_flags.damage_stored += amount
+                print(f"Current stored damage: {self.battle_flags.damage_stored}")
 
     def can_move(self):
         if not self.battle_flags.can_act():

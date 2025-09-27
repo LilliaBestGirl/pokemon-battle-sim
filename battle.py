@@ -28,6 +28,13 @@ class Battle:
         }
         self.winner = None
 
+        self._register_team()
+
+    def _register_team(self):
+        for trainer in [self.trainer1, self.trainer2]:
+            for pokemon in trainer.team:
+                pokemon.battle = self
+
     def start(self):
         print("A battle begins!")
 

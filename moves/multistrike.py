@@ -5,14 +5,15 @@ from core.damage import does_move_hit
 # * Tail Slap, Bullet Seed, Rock Blast
 class RandomMultistrikeMove(DamagingMove):
     def __init__(
-            self, name, move_type, category, pp=0,
-            priority=0, target="opponent", accuracy=100,
-            base_power=0, effect_overrides=None,
-            makes_contact=False, bases=None):
+            self, name, move_type, category, pp,
+            crit_rate=0, priority=0, target="opponent",
+            accuracy=100, bases=None, base_power=0,
+            effect_overrides=None, makes_contact=False):
         super().__init__(
-            name, move_type, category, pp,
-            priority, target, accuracy, base_power,
-            effect_overrides, makes_contact, bases)
+            name, move_type, category, pp, 
+            crit_rate, priority, target,
+            accuracy, bases, base_power,
+            effect_overrides, makes_contact)
 
     def execute(self, attacker, defender, battle, **kwargs):
         if attacker.battle_flags.destiny_bond:
@@ -32,14 +33,17 @@ class RandomMultistrikeMove(DamagingMove):
 
             for _ in range(self.get_hit_count(attacker)):
                 times_hit += 1
+                defender.battle_flags.times_hit += 1
                 self.apply_damage(attacker, defender, battle)
 
                 if defender.is_fainted():
                     break
 
             print(f"Hit {times_hit} {"times" if times_hit > 1 else "time"}!")
+            return True
         else:
             print("But it missed!")
+            return False
 
     def get_hit_count(self, attacker):
         roll = random()
@@ -55,16 +59,16 @@ class RandomMultistrikeMove(DamagingMove):
 # * Double Hit, Surging Strikes
 class FixedMultistrikeMove(DamagingMove):
     def __init__(
-            self, name, move_type, category, pp=0,
-            priority=0, target="opponent", accuracy=100,
-            base_power=0, effect_overrides=None,
-            bases=None, makes_contact=False, no_of_hits=2):
+            self, name, move_type, category, pp,
+            crit_rate=0, priority=0, target="opponent",
+            accuracy=100, bases=None, base_power=0,
+            effect_overrides=None, makes_contact=False,
+            max_hits=2):
         super().__init__(
-            name, move_type, category, pp,
-            priority, target, accuracy, base_power,
+            name, move_type, category, pp, 
+            crit_rate, priority, target,
+            accuracy, bases, base_power,
             effect_overrides, makes_contact)
-
-        self.no_of_hits = no_of_hits
 
     def execute(self, attacker, defender, battle, **kwargs):
         if attacker.battle_flags.destiny_bond:
@@ -82,8 +86,9 @@ class FixedMultistrikeMove(DamagingMove):
         if does_move_hit(attacker, defender, self, battle):
             times_hit = 0
 
-            for _ in range(self.no_of_hits):
+            for _ in range(self.max_hits):
                 times_hit += 1
+                defender.battle_flags.times_hit += 1
                 self.apply_damage(attacker, defender, battle)
 
                 if defender.is_fainted():
@@ -96,18 +101,19 @@ class FixedMultistrikeMove(DamagingMove):
 # * Triple Kick and Triple Axel
 class SequentialMultistrikeMove(DamagingMove):
     def __init__(
-            self, name, move_type, category, pp=0,
-            priority=0, target="opponent", accuracy=100,
-            base_power=0, effect_overrides=None,
-            makes_contact=False, bases=None,
-            additional_base_power=0, no_of_hits=3):
+            self, name, move_type, category, pp,
+            crit_rate=0, priority=0, target="opponent",
+            accuracy=100, bases=None, base_power=0,
+            effect_overrides=None, makes_contact=False,
+            max_hits=3, additional_base_power=0):
         super().__init__(
-            name, move_type, category, pp,
-            priority, target, accuracy,base_power,
-            effect_overrides, makes_contact, bases)
+            name, move_type, category, pp, 
+            crit_rate, priority, target,
+            accuracy, bases, base_power,
+            effect_overrides, makes_contact)
         
         self.additional_base_power = additional_base_power
-        self.no_of_hits = no_of_hits
+        self.max_hits = max_hits
 
     def execute(self, attacker, defender, battle, **kwargs):
         if attacker.battle_flags.destiny_bond:
@@ -124,25 +130,25 @@ class SequentialMultistrikeMove(DamagingMove):
 
         current_power = 0
         
-        for i in range(self.no_of_hits):
+        for i in range(self.max_hits):
             if does_move_hit(attacker, defender, self, battle):
                 current_power = (i + 1) * self.base_power
                 self.apply_damage(attacker, defender, battle, current_power=current_power)
+                defender.battle_flags.times_hit += 1
             else:
                 break
   
 class PopulationBomb(DamagingMove):
     def __init__(
-            self, name, move_type, category, pp=0,
-            priority=0, target="opponent", accuracy=100,
-            base_power=0, effect_overrides=None,
-            bases=None, makes_contact=True, max_hits=5):
+            self, name, move_type, category, pp,
+            crit_rate=0, priority=0, target="opponent",
+            accuracy=100, bases=None, base_power=0,
+            effect_overrides=None, makes_contact=False):
         super().__init__(
-            name, move_type, category, pp,
-            priority, target, accuracy, base_power,
-            effect_overrides, makes_contact, bases)
-        
-        self.max_hits = max_hits
+            name, move_type, category, pp, 
+            crit_rate, priority, target,
+            accuracy, bases, base_power,
+            effect_overrides, makes_contact)
 
     def execute(self, attacker, defender, battle, **kwargs):
         if attacker.battle_flags.destiny_bond:
@@ -157,9 +163,10 @@ class PopulationBomb(DamagingMove):
 
         self.current_pp -= 1
 
-        for _ in range(self.max_hits):
+        for _ in range(10):
             if does_move_hit(attacker, defender, self, battle):
                 self.apply_damage(attacker, defender, battle)
+                defender.battle_flags.times_hit += 1
 
                 if defender.is_fainted():
                     break
@@ -169,14 +176,15 @@ class PopulationBomb(DamagingMove):
 
 class BeatUp(DamagingMove):
     def __init__(
-            self, name, move_type, category, pp=0,
-            priority=0, target="opponent", accuracy=100,
-            base_power=0, effect_overrides=None,
-            makes_contact=False, bases=None):
+            self, name, move_type, category, pp,
+            crit_rate=0, priority=0, target="opponent",
+            accuracy=100, bases=None, base_power=0,
+            effect_overrides=None, makes_contact=False):
         super().__init__(
-            name, move_type, category, pp,
-            priority, target, accuracy, base_power,
-            effect_overrides, makes_contact, bases)
+            name, move_type, category, pp, 
+            crit_rate, priority, target,
+            accuracy, bases, base_power,
+            effect_overrides, makes_contact)
 
     def execute(self, attacker, defender, battle, **kwargs):
         if attacker.battle_flags.destiny_bond:
@@ -202,6 +210,7 @@ class BeatUp(DamagingMove):
 
             base_power = (member.stats.base_stats["atk"] // 10) + 5
             self.apply_damage(attacker, defender, battle=battle, current_power=base_power)
+            defender.battle_flags.times_hit += 1
 
             if defender.is_fainted():
                 break

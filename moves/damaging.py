@@ -3,46 +3,56 @@ from typing import TYPE_CHECKING
 from random import randint, choice
 from moves.base import DamagingMove
 from core.damage import get_type_multiplier, does_move_hit
-from utils.rules import WEATHER_EFFECTS
+from core.effects import apply_status
+from core.status import Burn
+from utils.decorators import register_move
 
 if TYPE_CHECKING:
     from core.pokemon import Pokemon
 
 class BindingMove(DamagingMove):
     def __init__(
-            self, name, move_type, category, pp=0,
-            priority=0, target="opponent", accuracy=100,
-            base_power=0, effect_overrides=None, 
-            makes_contact=False, bases=None):
+            self, name, move_type, category, pp,
+            crit_rate=0, priority=0, target="opponent",
+            accuracy=100, bases=None, base_power=0,
+            effect_overrides=None, makes_contact=False,
+            min_turns=0, max_turns=0):
         super().__init__(
             name, move_type, category, pp,
-            priority, target, accuracy, base_power,
-            effect_overrides, makes_contact, bases)
+            crit_rate, priority, target,
+            accuracy, bases, base_power,
+            effect_overrides, makes_contact)
+        
+        self.min_turns = min_turns
+        self.max_turns = max_turns
         
     def execute(self, attacker: Pokemon, defender: Pokemon, battle, **kwargs):
-        if does_move_hit(attacker, defender, self):
-            self.apply_damage(attacker, defender, **kwargs)
+        success = super().execute(attacker, defender, battle, **kwargs)
 
-            held_item = attacker.held_item
-            defender.battle_flags["bound"]["active"] = True
-            defender.battle_flags["bound"]["counter"] = 7 if held_item == "Grip Claw" else randint(4, 5) # * Grip Claw placeholder
-            defender.battle_flags.bound_source = self
-        else:
-            print("But it missed!")
+        if not success:
+            return
+
+        held_item = attacker.held_item
+        defender.battle_flags["bound"]["active"] = True
+        defender.battle_flags["bound"]["counter"] = 7 if held_item == "Grip Claw" else randint(self.min_turns, self.max_turns) # * Grip Claw placeholder
+        defender.battle_flags.bound_source = self
+
+        print(f"{defender.name} was trapped!")
 
 # * Thrash, Outrage, Petal Dance
 class MultiTurnMove(DamagingMove):
     can_be_called_by_sleep_talk = False
 
     def __init__(
-            self, name, move_type, category, pp=0,
-            priority=0, target="opponent", accuracy=100,
-            base_power=0, effect_overrides=None,
-            makes_contact=False, bases=None):
+            self, name, move_type, category, pp,
+            crit_rate=0, priority=0, target="opponent",
+            accuracy=100, bases=None, base_power=0,
+            effect_overrides=None, makes_contact=False):
         super().__init__(
             name, move_type, category, pp,
-            priority, target, accuracy, base_power,
-            effect_overrides, makes_contact, bases)
+            crit_rate, priority, target,
+            accuracy, bases, base_power,
+            effect_overrides, makes_contact)
         
     def execute(self, attacker: Pokemon, defender: Pokemon, battle, **kwargs):
         if not attacker.battle_flags.locked_move:
@@ -74,17 +84,20 @@ class ChargingMove(DamagingMove):
     can_be_mirrored = False
 
     def __init__(
-            self, name, move_type, category, pp=0,
-            priority=0, target="opponent", accuracy=100,
-            base_power=0, effect_overrides=None,
-            makes_contact=False, bases=None):
+            self, name, move_type, category, pp,
+            crit_rate=0, priority=0, target="opponent",
+            accuracy=100, bases=None, base_power=0,
+            effect_overrides=None, makes_contact=False):
         super().__init__(
             name, move_type, category, pp,
-            priority, target, accuracy, base_power,
-            effect_overrides, makes_contact, bases)
+            crit_rate, priority, target,
+            accuracy, bases, base_power,
+            effect_overrides, makes_contact)
 
     # TODO: When you return to this, account for sun and Power Herb
     def execute(self, attacker, defender, battle, **kwargs):
+        from utils.rules import WEATHER_EFFECTS # ! Temporary, return to top until weather effects are moved to a json
+
         current_weather = getattr(battle.weather_manager.weather, "name", "Clear")
         weather_rules = WEATHER_EFFECTS.get(current_weather, {})
 
@@ -102,14 +115,15 @@ class ChargingMove(DamagingMove):
 # * Hyper Beam, Giga Impact, Frenzy Plant, etc.
 class RechargeMove(DamagingMove):
     def __init__(
-            self, name, move_type, category, pp=0,
-            priority=0, target="opponent", accuracy=100,
-            base_power=0, effect_overrides=None,
-            makes_contact=False, bases=None):
+            self, name, move_type, category, pp,
+            crit_rate=0, priority=0, target="opponent",
+            accuracy=100, bases=None, base_power=0,
+            effect_overrides=None, makes_contact=False):
         super().__init__(
             name, move_type, category, pp,
-            priority, target, accuracy, base_power,
-            effect_overrides, makes_contact, bases)
+            crit_rate, priority, target,
+            accuracy, bases, base_power,
+            effect_overrides, makes_contact)
 
     def execute(self, attacker, defender, battle, **kwargs):
         success = super().execute(attacker, defender, battle, **kwargs)
@@ -126,14 +140,18 @@ class TwoTurnMove(DamagingMove):
     can_be_mirrored = False
 
     def __init__(
-            self, name, move_type, category, pp=0,
-            priority=0, target="opponent", accuracy=100,
-            base_power=0, effect_overrides=None,
-            makes_contact=False, bases=None):
+            self, name, move_type, category, pp,
+            crit_rate=0, priority=0, target="opponent",
+            accuracy=100, bases=None, base_power=0,
+            effect_overrides=None, makes_contact=False,
+            message=""):
         super().__init__(
             name, move_type, category, pp,
-            priority, target, accuracy, base_power,
-            effect_overrides, makes_contact, bases)
+            crit_rate, priority, target,
+            accuracy, bases, base_power,
+            effect_overrides, makes_contact)
+        
+        self.message = message
         
     def execute(self, attacker, defender, battle, **kwargs):
         if not attacker.battle_flags.is_charging:
@@ -141,7 +159,7 @@ class TwoTurnMove(DamagingMove):
             attacker.battle_flags.semi_invulnerable = self.name
             attacker.battle_flags.locked_move = self
             attacker.battle_flags.cannot_switch = True
-
+            print(self.message)
         else:
             if attacker.battle_flags.semi_invulnerable:
                 attacker.battle_flags.semi_invulnerable = None
@@ -153,14 +171,16 @@ class TwoTurnMove(DamagingMove):
 
 class DrainingMove(DamagingMove):
     def __init__(
-            self, name, move_type, category, pp=0,
-            priority=0, target="opponent", accuracy=100,
-            base_power=0, effect_overrides=None, makes_contact=False,
-            bases=None, drain_fraction=0.25):
+            self, name, move_type, category, pp,
+            crit_rate=0, priority=0, target="opponent",
+            accuracy=100, bases=None, base_power=0,
+            effect_overrides=None, makes_contact=False,
+            drain_fraction=0.5):
         super().__init__(
             name, move_type, category, pp,
-            priority, target, accuracy, base_power,
-            effect_overrides, makes_contact, bases)
+            crit_rate, priority, target,
+            accuracy, bases, base_power,
+            effect_overrides, makes_contact)
         
         self.drain_fraction = drain_fraction
 
@@ -177,15 +197,18 @@ class DrainingMove(DamagingMove):
 
 class RecoilMove(DamagingMove):
     def __init__(
-            self, name, move_type, category, pp=0,
-            priority=0, target="opponent", accuracy=100,
-            base_power=0, effect_overrides=None, makes_contact=False,
-            bases=None, recoil_fraction=0.33):
+            self, name, move_type, category, pp,
+            crit_rate=0, priority=0, target="opponent",
+            accuracy=100, bases=None, base_power=0,
+            effect_overrides=None, makes_contact=False,
+            secondary_effects=None, recoil_fraction=0.5):
         super().__init__(
             name, move_type, category, pp,
-            priority, target, accuracy, base_power,
-            effect_overrides, makes_contact, bases)
+            crit_rate, priority, target,
+            accuracy, bases, base_power,
+            effect_overrides, makes_contact)
         
+        self.secondary_effects = secondary_effects or []
         self.recoil_fraction = recoil_fraction
         
     def apply_damage(self, attacker, defender, battle, **kwargs):
@@ -199,14 +222,15 @@ class RecoilMove(DamagingMove):
     
 class RecoilIfMissMove(DamagingMove):
     def __init__(
-            self, name, move_type, category, pp=0,
-            priority=0, target="opponent", accuracy=100,
-            base_power=0, effect_overrides=None,
-            makes_contact=False, bases=None):
+            self, name, move_type, category, pp,
+            crit_rate=0, priority=0, target="opponent",
+            accuracy=100, bases=None, base_power=0,
+            effect_overrides=None, makes_contact=False):
         super().__init__(
             name, move_type, category, pp,
-            priority, target, accuracy, base_power,
-            effect_overrides, makes_contact, bases)
+            crit_rate, priority, target,
+            accuracy, bases, base_power,
+            effect_overrides, makes_contact)
         
     def execute(self, attacker, defender, battle, **kwargs):
         success = super().execute(attacker, defender, battle, **kwargs)
@@ -217,14 +241,16 @@ class RecoilIfMissMove(DamagingMove):
 # * Dragon Rage and Sonic Boom
 class FlatDamageMove(DamagingMove):
     def __init__(
-            self, name, move_type, category, pp=0,
-            priority=0, target="opponent", accuracy=100,
-            base_power=0, effect_overrides=None, makes_contact=False,
-            bases=None, fixed_damage=0):
+            self, name, move_type, category, pp,
+            crit_rate=0, priority=0, target="opponent",
+            accuracy=100, bases=None, base_power=0,
+            effect_overrides=None, makes_contact=False,
+            fixed_damage=0):
         super().__init__(
             name, move_type, category, pp,
-            priority, target, accuracy, base_power,
-            effect_overrides, makes_contact, bases)
+            crit_rate, priority, target,
+            accuracy, bases, base_power,
+            effect_overrides, makes_contact)
         
         self.fixed_damage = fixed_damage
 
@@ -243,6 +269,9 @@ class FlatDamageMove(DamagingMove):
         battle.turn_manager.last_move = self
         battle.turn_manager.last_used_move[attacker] = self
 
+        if attacker.battle_flags.has_effect("cooldown"):
+            attacker.battle_flags.remove_effect("cooldown")
+
         if multiplier == 0:
             print(f"It doesn't affect {defender.name}...")
         else:
@@ -251,19 +280,18 @@ class FlatDamageMove(DamagingMove):
             else:
                 print("But it missed!")
 
-# * Seismic Toss, Night Shade, and Psywave
+# * Seismic Toss, Night Shade
 class LevelBasedDamageMove(DamagingMove):
     def __init__(
-            self, name, move_type, category, pp=0,
-            priority=0, target="opponent", accuracy=100,
-            base_power=0, effect_overrides=None, makes_contact=False,
-            bases=None, damage="exact"):
+            self, name, move_type, category, pp,
+            crit_rate=0, priority=0, target="opponent",
+            accuracy=100, bases=None, base_power=0,
+            effect_overrides=None, makes_contact=False):
         super().__init__(
             name, move_type, category, pp,
-            priority, target, accuracy, base_power,
-            effect_overrides, makes_contact, bases)
-        
-        self.damage = damage # * Exact or varies
+            crit_rate, priority, target,
+            accuracy, bases, base_power,
+            effect_overrides, makes_contact)
 
     def execute(self, attacker, defender, battle, **kwargs):
         if attacker.battle_flags.destiny_bond:
@@ -278,33 +306,46 @@ class LevelBasedDamageMove(DamagingMove):
         battle.turn_manager.last_move = self.__class__(**self._copy_init_args())
         attacker.battle_flags.last_used_move = self.__class__(**self._copy_init_args())
 
-        multiplier = get_type_multiplier(self, defender, battle)
+        multiplier = get_type_multiplier(attacker, defender, self, battle)
+
+        if attacker.battle_flags.has_effect("cooldown"):
+            attacker.battle_flags.remove_effect("cooldown")
 
         if does_move_hit(attacker, defender, self, battle):
             if multiplier == 0:
                 print(f"It doesn't affect {defender.name}...")
+                return False
             else:
-                if self.damage == "exact":
-                    defender.take_damage(attacker.stats.level)
-                if self.damage == "varies":
-                    damage = randint(
-                        attacker.stats.level * 0.5,
-                        attacker.stats.level * 1.5)
-                    defender.take_damage(damage)
+                defender.take_damage(attacker.stats.level)
         else:
             print("But it missed!")
+            return False
+
+        if defender.battle_flags.focused:
+            defender.battle_flags.focused = False
+
+        if defender.battle_flags.heating_up and self.makes_contact:
+            apply_status(attacker, defender, Burn())
+
+        if defender.battle_flags.shell_trap and self.category == "Physical":
+            defender.battle_flags.shell_trap_triggered = True
+            battle.turn_manager.action_manager.move_to_front(defender)
+
+        return True
 
 # * Future Sight and Doom Desire
 class DelayedMove(DamagingMove):
     def __init__(
-            self, name, move_type, category, pp=0,
-            priority=0, target="opponent", accuracy=100,
-            base_power=0, effect_overrides=None, makes_contact=False,
-            bases=None, delay=0):
+            self, name, move_type, category, pp,
+            crit_rate=0, priority=0, target="opponent",
+            accuracy=100, bases=None, base_power=0,
+            effect_overrides=None, makes_contact=False,
+            delay=0):
         super().__init__(
             name, move_type, category, pp,
-            priority, target, accuracy, base_power,
-            effect_overrides, makes_contact, bases)
+            crit_rate, priority, target,
+            accuracy, bases, base_power,
+            effect_overrides, makes_contact)
         
         self.delay = delay
         
@@ -323,14 +364,15 @@ class DelayedMove(DamagingMove):
 class ForceSwitchDamagingMove(DamagingMove):
     can_be_copycat_called = False
     def __init__(
-            self, name, move_type, category, pp=0,
-            priority=0, target="opponent", accuracy=100,
-            base_power=0, effect_overrides=None,
-            makes_contact=False, bases=None):
+            self, name, move_type, category, pp,
+            crit_rate=0, priority=0, target="opponent",
+            accuracy=100, bases=None, base_power=0,
+            effect_overrides=None, makes_contact=False):
         super().__init__(
             name, move_type, category, pp,
-            priority, target, accuracy, base_power,
-            effect_overrides, makes_contact, bases)
+            crit_rate, priority, target,
+            accuracy, bases, base_power,
+            effect_overrides, makes_contact)
         
     def execute(self, attacker, defender, battle, **kwargs):
         trainer = battle.get_opposing_trainer(attacker)
@@ -356,14 +398,15 @@ class ForceSwitchDamagingMove(DamagingMove):
 
 class PivotMove(DamagingMove):
     def __init__(
-            self, name, move_type, category, pp=0,
-            priority=0, target="opponent", accuracy=100,
-            base_power=0, effect_overrides=None,
-            makes_contact=False, bases=None):
+            self, name, move_type, category, pp,
+            crit_rate=0, priority=0, target="opponent",
+            accuracy=100, bases=None, base_power=0,
+            effect_overrides=None, makes_contact=False):
         super().__init__(
             name, move_type, category, pp,
-            priority, target, accuracy, base_power,
-            effect_overrides, makes_contact, bases)
+            crit_rate, priority, target,
+            accuracy, bases, base_power,
+            effect_overrides, makes_contact)
         
     def execute(self, attacker, defender, battle, **kwargs):
         success = super().execute(attacker, defender, battle, **kwargs)
@@ -382,51 +425,61 @@ class PivotMove(DamagingMove):
 
 class GroundingMove(DamagingMove):
     def __init__(
-            self, name, move_type, category, pp=0,
-            priority=0, target="opponent", accuracy=100,
-            base_power=0, effect_overrides=None,
-            makes_contact=False, bases=None):
+            self, name, move_type, category, pp,
+            crit_rate=0, priority=0, target="opponent",
+            accuracy=100, bases=None, base_power=0,
+            effect_overrides=None, makes_contact=False):
         super().__init__(
             name, move_type, category, pp,
-            priority, target, accuracy, base_power,
-            effect_overrides, makes_contact, bases)
+            crit_rate, priority, target,
+            accuracy, bases, base_power,
+            effect_overrides, makes_contact)
         
     def execute(self, attacker, defender, battle, **kwargs):
-        super().execute(attacker, defender, battle, **kwargs)
+        success = super().execute(attacker, defender, battle, **kwargs)
+
+        if not success:
+            return
 
         defender.battle_flags.force_ground()
 
 class TypeLosingMove(DamagingMove):
     def __init__(
-            self, name, move_type, category, pp=0,
-            priority=0, target="opponent", accuracy=100,
-            base_power=0, effect_overrides=None,
-            makes_contact=False, bases=None,
+            self, name, move_type, category, pp,
+            crit_rate=0, priority=0, target="opponent",
+            accuracy=100, bases=None, base_power=0,
+            effect_overrides=None, makes_contact=False,
             lose_type=None):
         super().__init__(
             name, move_type, category, pp,
-            priority, target, accuracy, base_power,
-            effect_overrides, makes_contact, bases)
+            crit_rate, priority, target,
+            accuracy, bases, base_power,
+            effect_overrides, makes_contact)
         
         self.lose_type = lose_type
         
     def execute(self, attacker, defender, battle, **kwargs):
         if self.lose_type in attacker.types:
-            super().execute(attacker, defender, battle, **kwargs)
+            success = super().execute(attacker, defender, battle, **kwargs)
+
+            if not success:
+                return
+            
             attacker.types.remove(self.lose_type)
         else:
             print("But it failed!")
 
 class ExplodingMove(DamagingMove):
     def __init__(
-            self, name, move_type, category, pp=0,
-            priority=0, target="opponent", accuracy=100,
-            base_power=0, effect_overrides=None,
-            makes_contact=False, bases=None):
+            self, name, move_type, category, pp,
+            crit_rate=0, priority=0, target="opponent",
+            accuracy=100, bases=None, base_power=0,
+            effect_overrides=None, makes_contact=False):
         super().__init__(
             name, move_type, category, pp,
-            priority, target, accuracy, base_power,
-            effect_overrides, makes_contact, bases)
+            crit_rate, priority, target,
+            accuracy, bases, base_power,
+            effect_overrides, makes_contact)
         
     def execute(self, attacker, defender, battle, **kwargs):
         super().execute(attacker, defender, battle, **kwargs)
@@ -435,14 +488,15 @@ class ExplodingMove(DamagingMove):
 
 class FalseMove(DamagingMove):
     def __init__(
-            self, name, move_type, category, pp=0,
-            priority=0, target="opponent", accuracy=100,
-            base_power=0, effect_overrides=None,
-            makes_contact=False, bases=None):
+            self, name, move_type, category, pp,
+            crit_rate=0, priority=0, target="opponent",
+            accuracy=100, bases=None, base_power=0,
+            effect_overrides=None, makes_contact=False):
         super().__init__(
             name, move_type, category, pp,
-            priority, target, accuracy, base_power,
-            effect_overrides, makes_contact, bases)
+            crit_rate, priority, target,
+            accuracy, bases, base_power,
+            effect_overrides, makes_contact)
         
     def apply_damage(self, attacker, defender, battle, **kwargs):
         defender_current_hp = defender.stats.current_hp
@@ -452,3 +506,67 @@ class FalseMove(DamagingMove):
             defender.stats.current_hp = 1
 
         return damage
+    
+class TerrainSettingDamagingMove(DamagingMove):
+    def __init__(
+            self, name, move_type, category, pp,
+            crit_rate=0, priority=0, target="opponent",
+            accuracy=100, bases=None, base_power=0,
+            effect_overrides=None, makes_contact=False,
+            terrain=None):
+        super().__init__(
+            name, move_type, category, pp,
+            crit_rate, priority, target,
+            accuracy, bases, base_power,
+            effect_overrides, makes_contact)
+        
+        self.terrain = terrain
+
+    def execute(self, attacker, defender, battle, **kwargs):
+        success = super().execute(attacker, defender, battle, **kwargs)
+
+        if not success:
+            return
+
+        battle.terrain_manager.set_terrain(self.terrain)
+        battle.field_flags.environment = self.terrain.environment
+
+class CategoryChangingMove(DamagingMove):
+    def __init__(
+            self, name, move_type, category, pp,
+            crit_rate=0, priority=0, target="opponent",
+            accuracy=100, bases=None, base_power=0,
+            effect_overrides=None, makes_contact=False):
+        super().__init__(
+            name, move_type, category, pp,
+            crit_rate, priority, target,
+            accuracy, bases, base_power,
+            effect_overrides, makes_contact)
+        
+    def get_category(self, attacker, defender, battle):
+        if attacker.stats.get_modified_stat(attacker.stas.attack, "atk") > defender.stats.get_modified_stat(defender.stats.special_attack, "spatk"):
+            return "Physical"
+        else:
+            return "Special"
+        
+@register_move("gigaton-hammer")
+@register_move("blood-moon")
+class GigatonHammer(DamagingMove):
+    def __init__(
+            self, name, move_type, category, pp,
+            crit_rate=0, priority=0, target="opponent",
+            accuracy=100, bases=None, base_power=0,
+            effect_overrides=None, makes_contact=False):
+        super().__init__(
+            name, move_type, category, pp,
+            crit_rate, priority, target,
+            accuracy, bases, base_power,
+            effect_overrides, makes_contact)
+        
+    def execute(self, attacker, defender, battle, **kwargs):
+        success = super().execute(attacker, defender, battle, **kwargs)
+
+        if not success:
+            return
+        
+        attacker.battle_flags.add_effect("cooldown", {"move": self.name})

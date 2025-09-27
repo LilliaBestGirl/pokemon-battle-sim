@@ -3,7 +3,6 @@ from random import random, choice
 from moves.base import NonDamagingMove
 from core.damage import does_move_hit
 from core.effects import apply_status, boost_or_drop_stat
-from utils.rules import WEATHER_EFFECTS
 
 # * Protect, King's Shield, Spiky Shield, etc.
 class ProtectionMove(NonDamagingMove):
@@ -45,25 +44,31 @@ class ProtectionMove(NonDamagingMove):
 # * Toxic, Thunder Wave, Will-O-Wisp, etc.
 class StatusApplyingMove(NonDamagingMove):
     def __init__(
-            self, name, move_type, category, pp,
+            self, name="", move_type="", category="", pp=0,
             priority=0, target="opponent", accuracy=100,
-            effect_overrides=None, bases=None,
+            bases=None, effect_overrides=None,
             status_condition=None):
         super().__init__(
-            name, move_type, category, pp,
+            name,move_type, category, pp,
             priority, target, accuracy,
-            effect_overrides, bases)
+            bases, effect_overrides)
 
         self.status_condition = status_condition
 
     def execute(self, attacker, defender, battle, **kwargs):
-        super().execute(attacker, defender, battle, **kwargs)
-        if does_move_hit(attacker, defender, self):
-            if defender.status is not None:
-                apply_status(attacker, defender, self.status_condition)
-            else:
-                print("But it failed!")
+        success = super().execute(attacker, defender, battle, **kwargs)
 
+        if not success:
+            return
+        
+        if not defender.status.status:
+            success = self.status_condition["function"](attacker, defender, status=self.status_condition["status"])
+
+            if not success:
+                print("But it failed!")
+        else:
+            print(f"{defender.name} already has a status condition!")
+            
 # * Swords Dance, Growl, Scary Face, etc.
 class StatChangingMove(NonDamagingMove):
     def __init__(
@@ -78,13 +83,14 @@ class StatChangingMove(NonDamagingMove):
         self.stats = stats or {}
 
     def execute(self, attacker, defender, battle, **kwargs):
-        super().execute(attacker, defender, battle, **kwargs)
-        if does_move_hit(attacker, defender, self) or target == "self":
-            target = attacker if self.target == "self" else defender
-            for stat, amount in self.stats.items():
-                boost_or_drop_stat(target, stat, amount)
-        else:
-            print("But it missed!")
+        from utils.enums_data import SinglesMoveTargets
+        success = super().execute(attacker, defender, battle, **kwargs)
+
+        if not success:
+            return
+        
+        target = attacker if self.target == SinglesMoveTargets.USER else defender
+        boost_or_drop_stat(target, self.stats)
 
 # * Block and Mean Look
 class TrappingMove(NonDamagingMove):
@@ -98,9 +104,16 @@ class TrappingMove(NonDamagingMove):
             effect_overrides, bases)
         
     def execute(self, attacker, defender, battle, **kwargs):
-        super().execute(attacker, defender, battle, **kwargs)
-        defender.battle_flags.cannot_switch = True
-        print(f"{defender.name} can no longer escape!")
+        success = super().execute(attacker, defender, battle, **kwargs)
+
+        if not success:
+            return
+        
+        if not defender.battle_flags.cannot_switch:
+            defender.battle_flags.cannot_switch = True
+            print(f"{defender.name} can no longer escape!")
+        else:
+            print(f"{defender.name} is already trapped!")
 
 # * Sunny Day, Rain Dance, Sandstorm, Hail
 class WeatherSettingMove(NonDamagingMove):
@@ -138,8 +151,8 @@ class TerrainSettingMove(NonDamagingMove):
             print("But it failed!")
             return
 
-        print(f"{attacker.name} set up {self.name}!")
         battle.terrain_manager.set_terrain(self.terrain, attacker)
+        battle.field_flags.environment = self.terrain.environment
 
 # * Trick Room, Magic Room, and Wonder Room
 class RoomSettingMove(NonDamagingMove):
@@ -193,73 +206,6 @@ class ScreenMove(NonDamagingMove):
         super().execute(attacker, defender, battle, **kwargs)
         battle.screen_manager.set_screens(self.screen, attacker)
 
-# * Soft-Boiled
-class HealingMove(NonDamagingMove):
-    def __init__(
-            self, name, move_type, category, pp,
-            priority=0, target="self", accuracy=100,
-            effect_overrides=None, bases=None):
-        super().__init__(
-            name, move_type, category, pp,
-            priority, target, accuracy,
-            effect_overrides, bases)
-
-    def execute(self, attacker, defender, battle, **kwargs):
-        super().execute(attacker, defender, battle, **kwargs)
-        if attacker.stats.current_hp == attacker.stats.max_hp:
-            print(f"{attacker.name}'s HP is full!")
-            return
-        
-        if not attacker.battle_flags.timed_flags["heal_block"]["active"]:
-            target = attacker if self.target == "self" else defender
-
-            heal_amount = target.stats.max_hp // 2
-            target.stats.current_hp = min(target.stats.max_hp, int(target.stats.current_hp + heal_amount))
-
-            print(f"{target.name} restored its HP!")
-        else:
-            print(f"But it failed!")
-
-# * Synthesis, Morning Sun, Moonlight
-class WeatherHealingMove(NonDamagingMove):
-    def __init__(
-            self, name, move_type, category, pp,
-            priority=0, target="opponent", accuracy=100,
-            effect_overrides=None, bases=None):
-        super().__init__(
-            name, move_type, category, pp,
-            priority, target, accuracy,
-            effect_overrides, bases)
-
-    def get_healing_fraction(self, weather):
-        if not weather:
-            return 0.5
-        
-        weather_effects = WEATHER_EFFECTS.get(weather.name, {})
-        weather_rules = weather_effects.get("weather_rules", {})
-
-        if self.name in weather_rules.get("boosted_healing_moves", []):
-            return 2 / 3
-        elif self.name in weather_rules.get("nerfed_healing_moves", []):
-            return 0.25
-
-    def execute(self, attacker, defender, battle, **kwargs):
-        super().execute(attacker, defender, battle, **kwargs)
-
-        if attacker.stats.current_hp == attacker.stats.max_hp:
-            print(f"{attacker.name}'s HP is full!")
-            return
-
-        if not attacker.battle_flags.timed_flags["heal_block"]["active"]:
-            weather = battle.weather_manager.weather
-            fraction = self.get_healing_fraction(weather)
-            heal_amount = ceil(attacker.stats.max_hp * fraction)
-            attacker.stats.current_hp = min(attacker.stats.max_hp, attacker.stats.current_hp + heal_amount)
-
-            print(f"{attacker.name} restored its HP!")
-        else:
-            print("But it failed!")
-
 # * Taunt, Heal Block
 class TimedFlagMove(NonDamagingMove):
     def __init__(
@@ -276,12 +222,16 @@ class TimedFlagMove(NonDamagingMove):
         self.counter: int = counter
 
     def execute(self, attacker, defender, battle, **kwargs):
-        super().execute(attacker, defender, battle, **kwargs)
+        success = super().execute(attacker, defender, battle, **kwargs)
         """
             * These moves are applied similarly, setting the active and counter of the corresponding flag
             * If the flag is already active, the move fails
             * Other timed flags work differently, and will be implemented in their own classes
         """
+
+        if not success:
+            return
+
         if not defender.battle_flags[self.flag]["active"]:
             defender.battle_flags[self.flag]["active"] = True
             defender.battle_flags[self.flag]["counter"] = self.counter
@@ -301,6 +251,7 @@ class ForceSwitchStatusMove(NonDamagingMove):
 
     def execute(self, attacker, defender, battle, **kwargs):
         super().execute(attacker, defender, battle, **kwargs)
+
         trainer = battle.get_opposing_trainer(attacker)
         dragged_pokemon = choice([p for i, p in enumerate(trainer.team) if i != trainer.active_index and not p.is_fainted()])
 
@@ -327,7 +278,11 @@ class TypeChangingMove(NonDamagingMove):
         self.new_type = new_type
 
     def execute(self, attacker, defender, battle, **kwargs):
-        super().execute(attacker, defender, battle, **kwargs)
+        success = super().execute(attacker, defender, battle, **kwargs)
+
+        if not success:
+            return
+
         defender.types = [self.new_type]
 
 class TypeAddingMove(NonDamagingMove):
@@ -344,5 +299,31 @@ class TypeAddingMove(NonDamagingMove):
         self.new_type = new_type
 
     def execute(self, attacker, defender, battle, **kwargs):
-        super().execute(attacker, defender, battle, **kwargs)
+        success = super().execute(attacker, defender, battle, **kwargs)
+
+        if not success:
+            return
+
         defender.types.append(self.new_type)
+
+class IdentifyingMove(NonDamagingMove):
+    def __init__(
+            self, name, move_type, category, pp,
+            priority=0, target="opponent", accuracy=100,
+            effect_overrides=None, bases=None):
+        super().__init__(
+            name, move_type, category, pp,
+            priority, target, accuracy,
+            effect_overrides, bases)
+        
+    def execute(self, attacker, defender, battle, **kwargs):
+        success = super().execute(attacker, defender, battle, **kwargs)
+        
+        if not success:
+            return
+        
+        if not defender.battle_flags.has_effect("identified"):
+            defender.battle_flags.add_effect("identified")
+            print(f"{attacker.name} identified its target!")
+        else:
+            print("But it failed!")

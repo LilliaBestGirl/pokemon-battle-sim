@@ -47,3 +47,19 @@ class Environment(Enum):
     ELECTRIC_TERRAIN = auto()
     PSYCHIC_TERRAIN = auto()    
     MISTY_TERRAIN = auto()
+
+class SinglesMoveTargets(Enum):
+    USER = "user"
+    SELECTED_POKEMON = "selected-pokemon"
+    SELECTED_POKEMON_ME_FIRST = "selected-pokemon-me-first"
+    ALLY = "ally"
+    USER_OR_ALLY = "user-or-ally"
+    USER_AND_ALLIES = "user-and-allies"
+    ALL_OPPONENTS = "all-opponents"
+    ALL_OTHER_POKEMON = "all-other-pokemon"
+    ALL_ALLIES = "all-allies"
+    ALL_POKEMON = "all-pokemon"
+    USERS_FIELD = "users-field"
+    OPPONENTS_FIELD = "opponents-field"
+    RANDOM_OPPONENT = "random-opponent"
+    ENTIRE_FIELD = "entire-field"

@@ -3,10 +3,11 @@ from core.status import Poison, BadlyPoisoned
 from core.effects import apply_status
 
 class Hazard:
+    name = ""
     message = ""
-    def __init__(self, name):
-        self.name = name
-        self.is_layered = False
+
+    def __init__(self):
+        pass
 
     def add_layer(self):
         raise NotImplementedError("Function will be implemented by its subclasses")
@@ -22,9 +23,9 @@ class Hazard:
         raise NotImplementedError("Function will be implemented by its subclasses")
     
 class StealthRock(Hazard):
-    message = "Pointed stones were scattered around the battlefield!"
-    def __init__(self):
-        super().__init__("Stealth Rock")
+    name = "Stealth Rock"
+    message = "Pointed stones were scattered around the opponent's side!"
+    is_layered = False
 
     def on_pokemon_switch_in(self, pokemon, battle):
         multiplier = self.get_type_multiplier("Rock", pokemon.types)
@@ -36,16 +37,16 @@ class StealthRock(Hazard):
             print(f"{pokemon.name} was hurt by {self.name}")
 
 class Spikes(Hazard):
-    message = "A layer of spikes was scattered around the battlefield!"
-    def __init__(self, layers=1):
-        super().__init__("Spikes")
-
-        self.layers = min(layers, 3)
-
+    name = "Spikes"
+    message = "A layer of spikes was scattered around the opponent's side!"
     is_layered = True
+
+    def __init__(self, layers=1):
+        self.layers = min(layers, 3)
 
     def add_layer(self):
         if self.layers < 3:
+            print(self.message)
             self.layers += 1
         else:
             print("But it failed!")
@@ -65,16 +66,16 @@ class Spikes(Hazard):
             print(f"{pokemon.name} was hurt by {self.name}!")
 
 class ToxicSpikes(Hazard):
-    message = "A layer of toxic spikes was scattered around the battlefield!"
-    def __init__(self, layers=1):
-        super().__init__("Toxic Spikes")
-
-        self.layers = min(layers, 2)
-
+    name = "Toxic Spikes"
+    message = "A layer of toxic spikes was scattered around the opponent's side!"
     is_layered = True
+
+    def __init__(self, layers=1):
+        self.layers = min(layers, 2)
 
     def add_layer(self):
         if self.layers < 2:
+            print(self.message)
             self.layers += 1
         else:
             print("But it failed!")
@@ -89,30 +90,30 @@ class ToxicSpikes(Hazard):
             return
         
         status_per_layer = {
-            1: Poison(),
-            2: BadlyPoisoned(),
+            1: Poison,
+            2: BadlyPoisoned,
         }
-        if pokemon.status is None:
+        if not pokemon.status.status:
             apply_status(pokemon, pokemon, status_per_layer[self.layers])
 
 class StickyWeb(Hazard):
-    message = "A sticky web was scattered around the battlefield!"
-    def __init__(self):
-        super().__init__("Sticky Web")
+    name = "Sticky Web"
+    message = "A sticky web was scattered around the opponent's side!"
+    is_layered = False
 
     def on_pokemon_switch_in(self, pokemon, battle):
         if not pokemon.is_grounded:
             return
         
         print(f"{pokemon.name} was caught in a sticky web!")
-        pokemon.modify_stats("spd", -1)
+        pokemon.stats.modify_stat("speed", -1)
 
 class SharpSteel(Hazard):
-    message = "Sharp Steel was scattered around the battlefield!"
-    # * Sharp Steel can only be set through G-Max Copperajah's G-Max Steelsurge
-    def __init__(self):
-        super().__init__("Sharp Steel")
+    name = "Sharp Steel"
+    message = "Sharp Steel was scattered around the opponent's side!"
+    is_layered = False
 
+    # * Sharp Steel can only be set through G-Max Copperajah's G-Max Steelsurge
     def on_pokemon_switch_in(self, pokemon, battle):
         multiplier = self.get_type_multiplier("Steel", pokemon.types)
         damage_fraction = 0.125 * multiplier

@@ -16,13 +16,35 @@ class FieldFlags:
         self.gravity_counter = 0
 
         self.priority_block = False
+        self.ion_deluge = False
 
         self.mold_breaker = False
         self.could_nine = False
         self.air_lock = False
 
+        self.mud_sport = False
+        self.mud_sport_counter = 0
+
+        self.water_sport = False
+        self.water_sport_counter = 0
+
     def on_turn_end(self):
+        if self.ion_deluge:
+            self.ion_deluge = False
+
         if self.gravity_counter > 0:
             self.gravity_counter -= 1
             if self.gravity_counter == 0:
                 self.gravity = False
+
+        if self.mud_sport_counter > 0:
+            self.mud_sport_counter -= 1
+            if self.mud_sport_counter == 0:
+                print("Mud Sport subsided")
+                self.mud_sport = False
+
+        if self.water_sport_counter > 0:
+            self.water_sport_counter -= 1
+            if self.water_sport_counter == 0:
+                print("Water Sport subsided")
+                self.water_sport = False
